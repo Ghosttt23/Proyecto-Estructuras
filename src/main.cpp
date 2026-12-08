@@ -1,14 +1,12 @@
-// Sistema de registro de asistencia de profesores - ESPE
-// Estructura de Datos
-//
-// Compilar (desde la carpeta principal):
-//   g++ -Iinclude src/*.cpp -o sistema
-// Ejecutar:
-//   ./sistema        (en Windows: .\sistema.exe)
-#include "Menu.h"
+// ============================================================================
+//  main.cpp
+//  Punto de inicio del programa: crea el menu principal y lo arranca.
+//  Proyecto: Control de Asistencia Docente - Estructura de Datos (ESPE)
+// ============================================================================
+#include "interfaz/MenuPrincipal.h"
 
 int main() {
-    Menu menu;
+    MenuPrincipal menu;
     menu.iniciar();
     return 0;
 }

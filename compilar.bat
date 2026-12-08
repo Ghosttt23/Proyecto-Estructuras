@@ -1,0 +1,27 @@
+@echo off
+rem ==========================================================================
+rem  compilar.bat
+rem  Compila el sistema y lo ejecuta. Se puede abrir con doble clic.
+rem  %~dp0 es la carpeta donde esta este archivo (la carpeta del proyecto).
+rem ==========================================================================
+cd /d "%~dp0"
+
+echo Compilando...
+g++ -std=c++11 -Wall -Iinclude ^
+    src/main.cpp ^
+    src/interfaz/MenuPrincipal.cpp ^
+    src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp ^
+    src/estructuras/GrafoCampus.cpp ^
+    src/modelo/Hora.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp ^
+    -o sistema.exe
+if errorlevel 1 (
+    echo.
+    echo Hubo un error al compilar. Revisa los mensajes de arriba.
+    pause
+    exit /b 1
+)
+
+echo Listo. Iniciando el sistema...
+echo.
+"%~dp0sistema.exe"
+pause
