@@ -66,3 +66,13 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Datos que genera el programa al ejecutarse
+docentes.txt
+asistencias.txt
+campus.txt
+profesores.txt
+registros.txt
+
+# Ejecutables de las pruebas
+pruebas/bin/
