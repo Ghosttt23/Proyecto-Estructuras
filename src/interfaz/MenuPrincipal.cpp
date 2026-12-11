@@ -101,8 +101,10 @@ void MenuPrincipal::menuReportes() {
         cout << "  1. Docentes con clase a una hora (horario | QuickSort + busqueda binaria)" << endl;
         cout << "  2. Docentes que asistieron a una hora (asistencias | binaria + hash)" << endl;
         cout << "  3. Ver como estan repartidas las tablas hash" << endl;
+        cout << "  4. Arbol binario de docentes por apellido (dibujo y recorridos)" << endl;
+        cout << "  5. Buscar docentes por apellido (arbol binario de busqueda)" << endl;
         cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 3);
+        op = Validador::leerEntero("Opcion: ", 0, 5);
         cout << endl;
         if (op == 1) {
             mostrarBloques();
@@ -113,6 +115,10 @@ void MenuPrincipal::menuReportes() {
             gestor.reporteAsistenciaPorHora(h, fecha);
         } else if (op == 3) {
             gestor.mostrarTablaHash();
+        } else if (op == 4) {
+            gestor.mostrarArbolDocentes();
+        } else if (op == 5) {
+            gestor.buscarPorApellido(Validador::leerNombre("Apellido a buscar: "));
         }
         if (op != 0) pausa();
     }
@@ -130,8 +136,9 @@ void MenuPrincipal::menuCampus() {
         cout << "  5. Cambiar punto referencial" << endl;
         cout << "  6. Agregar lugar / aula" << endl;
         cout << "  7. Conectar dos lugares (pasillo)" << endl;
+        cout << "  8. Arbol de rutas mas cortas desde el punto referencial" << endl;
         cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 7);
+        op = Validador::leerEntero("Opcion: ", 0, 8);
         cout << endl;
         switch (op) {
             case 1: gestor.getCampus().mostrarMapa(); break;
@@ -141,6 +148,7 @@ void MenuPrincipal::menuCampus() {
             case 5: cambiarReferencia(); break;
             case 6: agregarLugar(); break;
             case 7: conectarLugares(); break;
+            case 8: if (!gestor.mostrarArbolDeRutas()) mostrarResultado(false); break;
         }
         if (op != 0) pausa();
     }

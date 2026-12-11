@@ -228,6 +228,51 @@ void GrafoCampus::mostrarMapa() const {
     }
 }
 
+// ---------------------------- Arbol de rutas ----------------------------
+
+// Imprime el lugar v y luego, con RECURSIVIDAD, a sus hijos: los lugares cuyo
+// previo es v. Cada nivel del arbol se corre 4 espacios.
+void GrafoCampus::dibujarRama(int v, int nivel, const int* distancia, const int* previo) const {
+    cout << "   " << string(nivel * 4, ' ') << (nivel == 0 ? "" : "+-- ") << *(nombres + v)
+         << " (" << *(distancia + v) << " m)" << endl;
+    for (int hijo = 0; hijo < numLugares; hijo++)
+        if (*(previo + hijo) == v) dibujarRama(hijo, nivel + 1, distancia, previo);
+}
+
+void GrafoCampus::mostrarArbolDeRutas(string origen) const {
+    int po = posicionDe(origen);
+    if (po < 0) {
+        cout << "El lugar " << origen << " no existe en el mapa." << endl;
+        return;
+    }
+    int* distancia = new int[numLugares];
+    int* previo = new int[numLugares];
+    dijkstra(po, distancia, previo);
+
+    cout << "Arbol de rutas mas cortas desde " << *(nombres + po) << " (Dijkstra):" << endl;
+    cout << "Para llegar a un lugar se baja desde la raiz por sus ramas." << endl << endl;
+    dibujarRama(po, 0, distancia, previo);
+
+    int sinCamino = 0;
+    for (int i = 0; i < numLugares; i++)
+        if (*(distancia + i) == INFINITO) sinCamino++;
+    if (sinCamino > 0) cout << "(" << sinCamino << " lugar(es) sin camino no aparecen en el arbol)" << endl;
+    delete[] distancia;
+    delete[] previo;
+}
+
+string GrafoCampus::padreEnArbolDeRutas(string origen, string lugar) const {
+    int po = posicionDe(origen), pl = posicionDe(lugar);
+    if (po < 0 || pl < 0) return "";
+    int* distancia = new int[numLugares];
+    int* previo = new int[numLugares];
+    dijkstra(po, distancia, previo);
+    string padre = *(previo + pl) == -1 ? "" : *(nombres + *(previo + pl));
+    delete[] distancia;
+    delete[] previo;
+    return padre;
+}
+
 void GrafoCampus::mostrarDistanciasDesde(string origen) const {
     int po = posicionDe(origen);
     if (po < 0) {

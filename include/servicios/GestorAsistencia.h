@@ -9,6 +9,7 @@
 //   - TablaHash<string>        "bloque|AULA" -> cedula (aula ocupada en ese bloque)
 //   - ListaDoble<Asistencia>   historial de asistencias
 //   - TablaHash<Asistencia*>   "cedula|fecha|bloque" -> asistencia (evita repetidos)
+//   - ArbolBinario<Docente*>   docentes ordenados por apellido (arbol binario de busqueda)
 //   - GrafoCampus              mapa del campus para rutas mas cortas (Dijkstra)
 //
 //  REGLAS:
@@ -29,13 +30,21 @@
 #include "estructuras/ListaDoble.h"
 #include "estructuras/TablaHash.h"
 #include "estructuras/GrafoCampus.h"
+#include "estructuras/ArbolBinario.h"
 #include "modelo/Docente.h"
 #include "modelo/Asistencia.h"
+
+// Regla de orden del arbol de docentes: por apellido, luego nombre (sin importar
+// mayusculas) y, si se llaman igual, por cedula. Asi ningun docente se "repite".
+struct OrdenPorApellido {
+    static bool vaAntes(Docente* const& a, Docente* const& b);
+};
 
 class GestorAsistencia {
 private:
     ListaDoble<Docente> docentes;
     TablaHash<Docente*> indiceDocentes;
+    ArbolBinario<Docente*, OrdenPorApellido> arbolApellidos;   // apunta a los docentes de la lista
     TablaHash<string> aulasOcupadas;
     ListaDoble<Asistencia> asistencias;
     TablaHash<Asistencia*> indiceAsistencias;
@@ -68,6 +77,8 @@ public:
     int totalDocentes() const;
     void listarDocentes(bool alReves) const;
     void listarPorApellido() const;              // ShellSort
+    void mostrarArbolDocentes() const;           // dibujo, recorridos, altura y hojas del ABB
+    void buscarPorApellido(string apellido) const;   // ABB: todos los que tienen ese apellido
     void mostrarTablaHash() const;
 
     // ---- Asistencia (siempre con la fecha de hoy) ----
@@ -88,6 +99,7 @@ public:
     bool conectarLugares(string a, string b, int metros);
     bool mostrarRuta(string origen, string destino);
     bool mostrarDistanciasDesdeReferencia();
+    bool mostrarArbolDeRutas();                  // arbol de Dijkstra desde el punto referencial
     bool rutaAlAulaDeDocente(string ced, int bloque);
 
     // ---- Usadas por Persistencia al cargar archivos (validan igual que el menu) ----

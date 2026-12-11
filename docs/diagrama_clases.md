@@ -142,6 +142,19 @@ classDiagram
     }
 
     class ListaDoble~T~
+    class ArbolBinario~T~ {
+        -Nodo* raiz
+        -int cantidad
+        +insertar()
+        +buscar()
+        +eliminar()
+        +inorden()
+        +preorden()
+        +postorden()
+        +porNiveles()
+        +altura()
+        +dibujar()
+    }
     class Pila~T~
     class TablaHash~V~
     class GrafoCampus {
@@ -150,6 +163,7 @@ classDiagram
         -TablaHash~int~ indice
         +rutaMasCorta()
         +mostrarDistanciasDesde()
+        +mostrarArbolDeRutas()
     }
     class Ordenamiento {
         +quickSort()$
@@ -165,6 +179,8 @@ classDiagram
     GestorAsistencia *-- ListaDoble
     GestorAsistencia *-- TablaHash
     GestorAsistencia *-- GrafoCampus
+    GestorAsistencia *-- ArbolBinario
+    ArbolBinario o-- Docente
     GestorAsistencia ..> Persistencia
     GestorAsistencia ..> Ordenamiento
     GestorAsistencia ..> Busqueda

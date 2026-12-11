@@ -36,7 +36,8 @@ Los mensajes de rechazo explican el motivo (por ejemplo: *"llegó tarde, la entr
 | 1.1 TDA y **plantillas** (clases genéricas) | `ListaDoble<T>`, `Pila<T>`, `TablaHash<V>`, `Ordenamiento`, `Busqueda` |
 | 1.1 Sobrecarga de operadores y funciones | `Hora` (`+ - < > <= >= == != <<`), `Fecha` (`++ -- + - == != < <= > >= <<`), `Feriado` (`<<`), `BloqueHorario`, `Docente` (`== < = <<`), constructores sobrecargados, `asignarClase` |
 | 1.1 Memoria dinámica | Nodos con `new/delete`; arreglo dinámico de clases en `Docente` (regla de tres); arreglos del grafo y de los reportes |
-| 1.2 **Recursividad** | `QuickSort`, `binariaRecursiva`, `ListaDoble::contarRecursivo` |
+| 1.2 **Recursividad** | `QuickSort`, `binariaRecursiva`, `ListaDoble::contarRecursivo`, todo `ArbolBinario` (insertar, buscar, eliminar, recorridos, altura), dibujo del árbol de rutas |
+| 1.3 **Árboles** | `ArbolBinario<T, Comparador>`: árbol binario de búsqueda (ABB) con los docentes por apellido. Insertar, buscar y eliminar recursivos (hoja, un hijo, dos hijos con sucesor inorden), recorridos inorden / preorden / postorden / por niveles, altura, hojas y dibujo. Además, el **árbol de rutas más cortas** que genera Dijkstra (`GrafoCampus::mostrarArbolDeRutas`) |
 | 1.3 **Listas** | `ListaDoble<T>`: docentes (se recorren inicio→fin y fin→inicio) e historial de asistencias |
 | 1.4 **Pilas** | `Pila<T>`: reconstruye la ruta de Dijkstra en orden |
 | 2.1 **Ordenamiento** | `QuickSort` (antes de la búsqueda binaria y para ordenar los feriados del año) y `ShellSort` (docentes por apellido) |
@@ -60,6 +61,14 @@ Menú **5**. Permite:
 Al marcar asistencia en un día no laborable el sistema explica el motivo, por ejemplo:
 *"Hoy es feriado (Batalla de Pichincha): no se puede registrar asistencia. El proximo dia laborable es el martes 2026-05-26."*
 
+### Árboles
+
+Menú **3 → 4** dibuja el árbol binario de búsqueda de docentes (ordenado por apellido, luego nombre y cédula) y muestra sus recorridos inorden (sale ordenado), preorden, postorden y por niveles, junto con la raíz, nodos, hojas y altura.
+Menú **3 → 5** busca a todos los docentes de un apellido bajando por el árbol (izquierda si es menor, derecha si es mayor) y muestra cuántos nodos revisó frente a la búsqueda secuencial.
+El árbol se actualiza al registrar y al eliminar docentes (eliminación con los 3 casos: hoja, un hijo y dos hijos).
+
+Menú **4 → 8** dibuja el **árbol de rutas más cortas**: Dijkstra guarda en `previo` desde qué lugar se llega a cada uno; uniendo cada lugar con su `previo` se forma un árbol cuya raíz es el punto referencial.
+
 ### Grafo del campus
 
 Menú **4**. La primera vez se crea un mapa de ejemplo (ENTRADA, BIBLIOTECA, CAFETERIA, aulas A/B/C y laboratorios). Se pueden agregar lugares y pasillos, cambiar el **punto referencial** y pedir:
@@ -72,7 +81,7 @@ Menú **4**. La primera vez se crea un mapa de ejemplo (ENTRADA, BIBLIOTECA, CAF
 ```
 include/
   modelo/        Hora, Fecha, Feriado, FechaGenerada, BloqueHorario, Docente, Asistencia
-  estructuras/   ListaDoble<T>, Pila<T>, TablaHash<V>, GrafoCampus
+  estructuras/   ListaDoble<T>, Pila<T>, TablaHash<V>, ArbolBinario<T, Comparador>, GrafoCampus
   algoritmos/    Ordenamiento (QuickSort, ShellSort), Busqueda (binaria)
   servicios/     Validador, GestorAsistencia (reglas), Persistencia (archivos), CalendarioLaboral (feriados)
   interfaz/      MenuPrincipal (consola)
@@ -103,7 +112,7 @@ g++ -std=c++11 -Iinclude src/main.cpp src/interfaz/MenuPrincipal.cpp src/servici
 
 ### Pruebas automáticas
 
-Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba las estructuras genéricas, el validador, el modelo, el grafo (Dijkstra) y el calendario laboral (Pascua, feriados 2026 y 2027, operadores de `Fecha`, siguiente día laborable, fechas de un día fijo del mes).
+Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba las estructuras genéricas (incluido el árbol binario de búsqueda), el validador, el modelo, el grafo (Dijkstra) y el calendario laboral (Pascua, feriados 2026 y 2027, operadores de `Fecha`, siguiente día laborable, fechas de un día fijo del mes).
 
 ### Demostración
 

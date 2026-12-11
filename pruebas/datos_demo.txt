@@ -87,6 +87,14 @@ N
 
 3
 
+4
+
+5
+Paz
+
+5
+Ruiz
+
 0
 4
 1
@@ -117,6 +125,8 @@ AUDITORIO
 BIBLIOTECA
 
 2
+
+8
 
 0
 1

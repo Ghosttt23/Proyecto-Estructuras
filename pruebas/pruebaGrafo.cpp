@@ -45,6 +45,12 @@ int main() {
     comprobar(rutaTexto(camino) == "ENTRADA>P1>P2>P4>P3", "ruta ENTRADA>P1>P2>P4>P3");
     comprobar(g.rutaMasCorta("ENTRADA", "AISLADO", camino) == -1, "lugar sin conexion -> -1");
 
+    cout << "--- Arbol de rutas mas cortas ---" << endl;
+    comprobar(g.padreEnArbolDeRutas("ENTRADA", "P3") == "P4", "en el arbol, el padre de P3 es P4 (no ENTRADA)");
+    comprobar(g.padreEnArbolDeRutas("ENTRADA", "P1") == "ENTRADA", "el padre de P1 es la raiz ENTRADA");
+    comprobar(g.padreEnArbolDeRutas("ENTRADA", "ENTRADA") == "" && g.padreEnArbolDeRutas("ENTRADA", "AISLADO") == "",
+              "la raiz y los lugares sin camino no tienen padre");
+
     cout << "--- Mapa por defecto ---" << endl;
     g.cargarPorDefecto();
     comprobar(g.getNumLugares() == 15 && !g.existeLugar("AISLADO"), "15 lugares y se borro el mapa anterior");

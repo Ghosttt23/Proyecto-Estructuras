@@ -23,6 +23,14 @@ GestorAsistencia::GestorAsistencia() {
 
 string GestorAsistencia::getMensaje() const { return mensaje; }
 
+bool OrdenPorApellido::vaAntes(Docente* const& a, Docente* const& b) {
+    string apeA = Validador::aMayusculas(a->getApellido()), apeB = Validador::aMayusculas(b->getApellido());
+    if (apeA != apeB) return apeA < apeB;
+    string nomA = Validador::aMayusculas(a->getNombre()), nomB = Validador::aMayusculas(b->getNombre());
+    if (nomA != nomB) return nomA < nomB;
+    return a->getCedula() < b->getCedula();
+}
+
 string GestorAsistencia::claveAula(int bloque, const string& aula) {
     return to_string(bloque) + "|" + Validador::aMayusculas(aula);
 }
@@ -41,9 +49,10 @@ bool GestorAsistencia::registrarDocente(string ced, string nom, string ape) {
         mensaje = "Ya existe un docente con la cedula " + ced + ".";
         return false;
     }
-    // Se guarda en la lista y su direccion en la tabla hash
+    // Se guarda en la lista y su direccion en la tabla hash y en el arbol
     Docente* guardado = docentes.insertarFinal(nuevo);
     indiceDocentes.insertar(ced, guardado);
+    arbolApellidos.insertar(guardado);
     mensaje = "Docente " + guardado->nombreCompleto() + " registrado.";
     return true;
 }
@@ -136,8 +145,9 @@ bool GestorAsistencia::eliminarDocente(string ced) {
         if (a.getCedula() == ced) indiceAsistencias.eliminar(a.clave());
     });
     int borradas = asistencias.eliminarSi([&](const Asistencia& a) { return a.getCedula() == ced; });
-    // 3) Lo quita del indice y de la lista (despues de esto el puntero d ya no sirve)
+    // 3) Lo quita del arbol, del indice y de la lista (despues de esto el puntero d ya no sirve)
     string nombre = d->nombreCompleto();
+    arbolApellidos.eliminar(d);
     indiceDocentes.eliminar(ced);
     docentes.eliminarSi([&](const Docente& x) { return x.getCedula() == ced; });
 
@@ -193,6 +203,64 @@ void GestorAsistencia::listarPorApellido() const {
         cout << setw(3) << k + 1 << ") " << (*(arreglo + k))->nombreCompleto()
              << " | " << (*(arreglo + k))->getCedula() << " | " << (*(arreglo + k))->getNumClases() << " clase(s)" << endl;
     delete[] arreglo;
+}
+
+// Muestra el arbol binario de busqueda de docentes y sus recorridos
+void GestorAsistencia::mostrarArbolDocentes() const {
+    if (arbolApellidos.estaVacio()) {
+        cout << "No hay docentes registrados." << endl;
+        return;
+    }
+    auto texto = [](Docente* const& d) { return d->getApellido() + " " + d->getNombre(); };
+    cout << "Arbol binario de busqueda de docentes por apellido" << endl;
+    cout << "(acostado: la raiz a la izquierda, los MAYORES arriba y los MENORES abajo)" << endl << endl;
+    arbolApellidos.dibujar(texto);
+
+    cout << endl << "Inorden (izq, raiz, der) -> ordenado:" << endl;
+    int n = 1;
+    arbolApellidos.inorden([&](Docente* const& d) {
+        cout << "   " << setw(3) << n++ << ") " << left << setw(28) << d->nombreCompleto() << right << d->getCedula() << endl;
+    });
+    cout << "Preorden  (raiz, izq, der):";
+    arbolApellidos.preorden([](Docente* const& d) { cout << " " << d->getApellido(); });
+    cout << endl << "Postorden (izq, der, raiz):";
+    arbolApellidos.postorden([](Docente* const& d) { cout << " " << d->getApellido(); });
+    cout << endl << "Por niveles:";
+    int nivelActual = -1;
+    arbolApellidos.porNiveles([&](Docente* const& d, int nivel) {
+        if (nivel != nivelActual) {
+            cout << endl << "   nivel " << nivel << ":";
+            nivelActual = nivel;
+        }
+        cout << " " << d->getApellido();
+    });
+    cout << endl << endl << "Raiz: " << (*arbolApellidos.getRaiz())->nombreCompleto()
+         << " | nodos (contados recursivamente): " << arbolApellidos.contarNodosRecursivo()
+         << " | hojas: " << arbolApellidos.contarHojas()
+         << " | altura: " << arbolApellidos.altura() << endl;
+}
+
+// Baja por el arbol comparando solo el apellido: si es menor va a la izquierda,
+// si es mayor a la derecha; si coincide lo muestra y sigue por ambos lados
+void GestorAsistencia::buscarPorApellido(string apellido) const {
+    string buscado = Validador::aMayusculas(apellido);
+    int encontrados = 0;
+    arbolApellidos.buscarTodos(
+        [&](Docente* const& d) {
+            string ape = Validador::aMayusculas(d->getApellido());
+            if (buscado < ape) return -1;
+            if (buscado > ape) return 1;
+            return 0;
+        },
+        [&](Docente* const& d) {
+            cout << "   " << *d << endl;
+            encontrados++;
+        });
+    int compArbol = arbolApellidos.getComparaciones();
+    if (encontrados == 0) cout << "[X] No hay docentes con el apellido " << apellido << "." << endl;
+    cout << "Encontrados: " << encontrados << ". El arbol reviso " << compArbol << " nodo(s) de "
+         << arbolApellidos.getCantidad() << " (altura " << arbolApellidos.altura()
+         << "); una busqueda secuencial revisaria los " << docentes.getCantidad() << "." << endl;
 }
 
 void GestorAsistencia::mostrarTablaHash() const {
@@ -573,6 +641,15 @@ bool GestorAsistencia::mostrarDistanciasDesdeReferencia() {
         return false;
     }
     campus.mostrarDistanciasDesde(puntoReferencial);
+    return true;
+}
+
+bool GestorAsistencia::mostrarArbolDeRutas() {
+    if (!campus.existeLugar(puntoReferencial)) {
+        mensaje = "El punto referencial no existe en el mapa.";
+        return false;
+    }
+    campus.mostrarArbolDeRutas(puntoReferencial);
     return true;
 }
 

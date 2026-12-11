@@ -11,6 +11,10 @@
 //  ALGORITMO DE DIJKSTRA: calcula la ruta mas corta desde un punto
 //  referencial (ej. ENTRADA) hasta cualquier aula. La ruta se reconstruye
 //  con una Pila para mostrarla en orden.
+//
+//  ARBOL DE RUTAS MAS CORTAS: Dijkstra guarda en previo[] de donde se llego
+//  a cada lugar. Si se une cada lugar con su previo sale un ARBOL cuya raiz
+//  es el punto referencial (cada lugar tiene un solo "padre").
 // ============================================================================
 #ifndef ESTRUCTURAS_GRAFO_CAMPUS_H
 #define ESTRUCTURAS_GRAFO_CAMPUS_H
@@ -45,6 +49,8 @@ private:
     void agregarArista(int desde, int hasta, int metros);
     // Dijkstra: llena distancia[] y previo[] desde el origen
     void dijkstra(int origen, int* distancia, int* previo) const;
+    // Dibuja recursivamente la rama del arbol de rutas que cuelga del lugar v
+    void dibujarRama(int v, int nivel, const int* distancia, const int* previo) const;
 
 public:
     GrafoCampus();
@@ -71,6 +77,9 @@ public:
     // ---- Mostrar ----
     void mostrarMapa() const;                             // lista de adyacencia
     void mostrarDistanciasDesde(string origen) const;     // Dijkstra hacia todos los lugares
+    void mostrarArbolDeRutas(string origen) const;        // arbol de rutas mas cortas (raiz = origen)
+    // Padre de "lugar" en el arbol de rutas desde "origen" ("" si es la raiz o no hay camino)
+    string padreEnArbolDeRutas(string origen, string lugar) const;
 
     // Recorre cada pasillo UNA sola vez: accion(lugarA, lugarB, metros). Se usa para guardar.
     template <typename Accion>
