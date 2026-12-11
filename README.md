@@ -20,6 +20,7 @@ Permite buscar qué docentes tienen clase a una hora (por ejemplo, las 07:00) co
 | Traslado (Ley 2016) de 1 may, 24 may, 10 ago, 9 oct, 2 y 3 nov: sábado → viernes anterior, domingo → lunes siguiente, martes → lunes anterior, miércoles o jueves → viernes de esa semana, lunes o viernes no se mueve | `CalendarioLaboral::trasladar` |
 | Difuntos se traslada con la regla y la Independencia de Cuenca es el día siguiente al Difuntos ya trasladado | `CalendarioLaboral::feriadosDelAnio` |
 | Feriados extra (decretos o locales) en `feriados_extra.txt`, opcional | `CalendarioLaboral::cargarFeriadosExtra` |
+| Fechas de un día fijo del mes: siempre hacia adelante al siguiente laborable; día inexistente → día 1 del mes siguiente; cada mes vuelve al día fijo; máximo 10 años | `CalendarioLaboral::generarFechasDiaFijo` |
 | Entrada: desde el inicio hasta 10 min después (07:00–07:10) | `BloqueHorario::permiteEntrada` |
 | Salida: desde 10 min antes del fin hasta el fin (08:50–09:00) | `BloqueHorario::permiteSalida` |
 | No hay salida sin entrada; no se repiten entradas ni salidas | hash `cédula\|fecha\|bloque` |
@@ -53,7 +54,8 @@ Menú **3 → 2** hace lo mismo con las **asistencias registradas** (opcionalmen
 Menú **5**. Permite:
 - ver los feriados de un año (con el Domingo de Pascua y cuáles se trasladaron y desde qué día),
 - consultar si una fecha es laborable y, si no, cuál es el siguiente día laborable,
-- listar los días laborables entre dos fechas (máximo 366 días; la final no puede ser anterior a la inicial).
+- listar los días laborables entre dos fechas (máximo 366 días; la final no puede ser anterior a la inicial),
+- generar las fechas de un **día fijo del mes** (el día de la fecha inicial, por ejemplo todos los 30) hasta una fecha final (máximo 10 años). Si el día no es laborable se corre **hacia adelante** al siguiente laborable; si el mes no tiene ese día (30 de febrero) pasa al día 1 del mes siguiente. Cada mes vuelve a empezar desde el día fijo, así que un mes puede quedar sin fecha y otro con dos. Las fechas se guardan en una `ListaDoble<FechaGenerada>` y se muestran con la fecha programada, la real, los días corridos y el motivo; al final se listan los meses con 0 o 2 fechas (contados con una tabla hash `AAAA-MM -> cantidad`).
 
 Al marcar asistencia en un día no laborable el sistema explica el motivo, por ejemplo:
 *"Hoy es feriado (Batalla de Pichincha): no se puede registrar asistencia. El proximo dia laborable es el martes 2026-05-26."*
@@ -69,7 +71,7 @@ Menú **4**. La primera vez se crea un mapa de ejemplo (ENTRADA, BIBLIOTECA, CAF
 
 ```
 include/
-  modelo/        Hora, Fecha, Feriado, BloqueHorario, Docente, Asistencia
+  modelo/        Hora, Fecha, Feriado, FechaGenerada, BloqueHorario, Docente, Asistencia
   estructuras/   ListaDoble<T>, Pila<T>, TablaHash<V>, GrafoCampus
   algoritmos/    Ordenamiento (QuickSort, ShellSort), Busqueda (binaria)
   servicios/     Validador, GestorAsistencia (reglas), Persistencia (archivos), CalendarioLaboral (feriados)
@@ -95,13 +97,13 @@ Se crean en la carpeta desde donde se ejecuta el programa y se guardan después 
 Doble clic en `compilar.bat`, o desde la carpeta del proyecto:
 
 ```
-g++ -std=c++11 -Iinclude src/main.cpp src/interfaz/MenuPrincipal.cpp src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/estructuras/GrafoCampus.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp -o sistema.exe
+g++ -std=c++11 -Iinclude src/main.cpp src/interfaz/MenuPrincipal.cpp src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/estructuras/GrafoCampus.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp -o sistema.exe
 .\sistema.exe
 ```
 
 ### Pruebas automáticas
 
-Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba las estructuras genéricas, el validador, el modelo, el grafo (Dijkstra) y el calendario laboral (Pascua, feriados 2026 y 2027, operadores de `Fecha`, siguiente día laborable).
+Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba las estructuras genéricas, el validador, el modelo, el grafo (Dijkstra) y el calendario laboral (Pascua, feriados 2026 y 2027, operadores de `Fecha`, siguiente día laborable, fechas de un día fijo del mes).
 
 ### Demostración
 

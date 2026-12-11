@@ -154,13 +154,15 @@ void MenuPrincipal::menuCalendario() {
         cout << "  1. Ver los feriados de un anio" << endl;
         cout << "  2. Consultar si una fecha es laborable" << endl;
         cout << "  3. Listar los dias laborables entre dos fechas" << endl;
+        cout << "  4. Generar fechas de un dia fijo del mes (ej. todos los 30)" << endl;
         cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 3);
+        op = Validador::leerEntero("Opcion: ", 0, 4);
         cout << endl;
         switch (op) {
             case 1: CalendarioLaboral::mostrarFeriadosDelAnio(Validador::leerEntero("Anio (2000-2100): ", 2000, 2100)); break;
             case 2: consultarFecha(); break;
             case 3: listarDiasLaborables(); break;
+            case 4: generarFechasDiaFijo(); break;
         }
         if (op != 0) pausa();
     }
@@ -344,9 +346,20 @@ void MenuPrincipal::consultarFecha() {
 void MenuPrincipal::listarDiasLaborables() {
     cout << "--- Dias laborables entre dos fechas (maximo " << CalendarioLaboral::MAX_DIAS_RANGO << " dias) ---" << endl;
     Fecha inicio = Validador::leerFecha("Fecha inicial (AAAA-MM-DD): ");
-    Fecha fin = Validador::leerFechaFinal("Fecha final (AAAA-MM-DD): ", inicio, CalendarioLaboral::MAX_DIAS_RANGO);
+    Fecha limite = inicio + (CalendarioLaboral::MAX_DIAS_RANGO - 1);   // contando ambas fechas
+    Fecha fin = Validador::leerFechaFinal("Fecha final (AAAA-MM-DD): ", inicio, limite);
     cout << endl;
     CalendarioLaboral::mostrarDiasLaborables(inicio, fin);
+}
+
+// El dia de la fecha inicial es el dia fijo (2027-01-30 -> todos los dias 30)
+void MenuPrincipal::generarFechasDiaFijo() {
+    cout << "--- Fechas de un dia fijo del mes (maximo " << CalendarioLaboral::MAX_ANIOS_DIA_FIJO << " anios) ---" << endl;
+    Fecha inicio = Validador::leerFecha("Fecha inicial (su dia es el dia fijo, AAAA-MM-DD): ");
+    Fecha limite = inicio.sumarAnios(CalendarioLaboral::MAX_ANIOS_DIA_FIJO);
+    Fecha fin = Validador::leerFechaFinal("Fecha final (AAAA-MM-DD): ", inicio, limite);
+    cout << endl;
+    CalendarioLaboral::mostrarFechasDiaFijo(inicio, fin);
 }
 
 // ============================================================================

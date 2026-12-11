@@ -50,7 +50,7 @@ public:
     static string leerLugar(string mensaje);         // la devuelve en MAYUSCULAS
     static string leerFechaOpcional(string mensaje); // Enter = "" (todas las fechas)
     static Fecha leerFecha(string mensaje);          // obligatoria (puede ser futura)
-    static Fecha leerFechaFinal(string mensaje, Fecha inicial, int maxDias);   // no anterior a la inicial
+    static Fecha leerFechaFinal(string mensaje, Fecha inicial, Fecha limite);  // entre la inicial y el limite
     static Hora leerHora(string mensaje);
     static Hora leerHoraOActual(string mensaje);     // Enter = hora actual del reloj
     static int leerEntero(string mensaje, int min, int max);

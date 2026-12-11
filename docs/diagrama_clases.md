@@ -56,6 +56,9 @@ classDiagram
         +nombreFeriado(Fecha) string$
         +esLaborable(Fecha) bool$
         +siguienteLaborable(Fecha) Fecha$
+        +motivoNoLaborable(Fecha) string$
+        +generarFechasDiaFijo(Fecha, Fecha, ListaDoble~FechaGenerada~&) int$
+        +mostrarFechasDiaFijo(Fecha, Fecha)$
         +cargarFeriadosExtra(string, int&) bool$
         +agregarFeriadoExtra(Fecha, string) bool$
         +mostrarFeriadosDelAnio(int)$
@@ -73,6 +76,8 @@ classDiagram
         +nombreDia() string
         +esFinDeSemana() bool
         +texto() string
+        +sumarAnios(int) Fecha
+        +nombreMes(int) string$
         +operator++() Fecha&
         +operator--() Fecha&
         +operator+(int) Fecha
@@ -86,6 +91,19 @@ classDiagram
         -Fecha fechaOriginal
         -Fecha fechaDescanso
         +fueTrasladado() bool
+    }
+
+    class FechaGenerada {
+        -int numero
+        -int diaFijo
+        -int mesProgramado
+        -int anioProgramado
+        -Fecha fechaReal
+        -int diasCorridos
+        -string motivo
+        +existeDiaProgramado() bool
+        +fueCorrida() bool
+        +textoProgramado() string
     }
 
     class Docente {
@@ -160,6 +178,8 @@ classDiagram
     CalendarioLaboral ..> Ordenamiento
     CalendarioLaboral ..> Feriado
     Feriado *-- "2" Fecha
+    FechaGenerada *-- Fecha
+    CalendarioLaboral ..> FechaGenerada
     GrafoCampus *-- TablaHash
     GrafoCampus ..> Pila
     Docente *-- BloqueHorario
@@ -168,4 +188,5 @@ classDiagram
     ListaDoble o-- Docente
     ListaDoble o-- Asistencia
     ListaDoble o-- Feriado
+    ListaDoble o-- FechaGenerada
 ```

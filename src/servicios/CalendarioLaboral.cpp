@@ -146,6 +146,69 @@ Fecha CalendarioLaboral::siguienteLaborable(const Fecha& f) {
     return d;
 }
 
+// Explica por que un dia no es laborable (el feriado va primero: un feriado en
+// sabado se muestra como feriado)
+string CalendarioLaboral::motivoNoLaborable(const Fecha& f) {
+    Feriado feriado;
+    if (buscarFeriado(f, feriado)) return "feriado: " + feriado.getNombre();
+    if (f.esFinDeSemana()) return f.nombreDia();
+    return "";
+}
+
+// ============================================================================
+//                       FECHAS DE UN DIA FIJO DEL MES
+// ============================================================================
+
+// Ejemplo con dia fijo 30, del 2027-01-30 al 2027-04-30:
+//   2027-01-30 es sabado          -> se corre al lunes 2027-02-01 (enero queda sin fecha)
+//   2027-02-30 no existe          -> pasa al 1 de marzo: lunes 2027-03-01
+//   2027-03-30 martes laborable   -> 2027-03-30 (marzo queda con dos fechas)
+//   2027-04-30 feriado (Dia del Trabajo trasladado del sabado 1 de mayo) -> lunes 2027-05-03
+// Cada mes se vuelve a empezar desde el dia fijo, no desde el dia corrido.
+int CalendarioLaboral::generarFechasDiaFijo(Fecha inicio, Fecha fin, ListaDoble<FechaGenerada>& lista) {
+    lista.vaciar();
+    int diaFijo = inicio.getDia();
+    int mes = inicio.getMes();
+    int anio = inicio.getAnio();
+    int limite = fin.getAnio() * 10000 + fin.getMes() * 100 + fin.getDia();   // fin como AAAAMMDD
+    int n = 0;
+
+    // Se compara la fecha programada como numero AAAAMMDD porque puede no existir (2027-02-30)
+    while (anio * 10000 + mes * 100 + diaFijo <= limite) {
+        Fecha real;          // dia que se va a usar
+        Fecha base;          // desde donde se cuentan los dias corridos
+        string motivo = "";
+        int corridos = 0;
+
+        if (Fecha::esValida(diaFijo, mes, anio)) {
+            base = Fecha(diaFijo, mes, anio);
+            real = base;
+        } else {
+            // El mes no tiene ese dia: se cuenta desde el ultimo dia del mes y se pasa al 1 del siguiente
+            base = Fecha(Fecha::diasDelMes(mes, anio), mes, anio);
+            real = base + 1;
+            corridos = 1;
+            motivo = "el mes no tiene dia " + to_string(diaFijo);
+        }
+        // Siempre hacia adelante: mientras no sea laborable se anota el motivo y se avanza un dia
+        while (!esLaborable(real)) {
+            motivo += (motivo == "" ? "" : ", ") + motivoNoLaborable(real);
+            ++real;
+            corridos++;
+        }
+        n++;
+        lista.insertarFinal(FechaGenerada(n, diaFijo, mes, anio, real, corridos, motivo));
+
+        // El mes siguiente vuelve a empezar desde el dia fijo
+        mes++;
+        if (mes > 12) {
+            mes = 1;
+            anio++;
+        }
+    }
+    return n;
+}
+
 // ============================================================================
 //                              FERIADOS EXTRA
 // ============================================================================
@@ -219,4 +282,54 @@ void CalendarioLaboral::mostrarDiasLaborables(Fecha inicio, Fecha fin) {
     }
     cout << "Laborables: " << laborables << " | fines de semana: " << finesDeSemana
          << " | feriados entre semana: " << feriados << endl;
+}
+
+// Muestra la tabla de fechas generadas y, con una tabla hash "AAAA-MM" -> cantidad,
+// cuenta cuantas fechas reales cayeron en cada mes para avisar los meses con 0 o 2.
+void CalendarioLaboral::mostrarFechasDiaFijo(Fecha inicio, Fecha fin) {
+    ListaDoble<FechaGenerada> lista;
+    int total = generarFechasDiaFijo(inicio, fin, lista);
+    cout << "Dia fijo " << inicio.getDia() << ", del " << inicio << " al " << fin
+         << " (si no es laborable se corre hacia adelante):" << endl;
+    cout << "   #   Programada    Fecha real             Corrido y motivo" << endl;
+
+    TablaHash<int> fechasPorMes;
+    Fecha ultima = inicio;
+    int corridas = 0;
+    lista.recorrerAdelante([&](const FechaGenerada& g) {
+        cout << g << endl;
+        Fecha real = g.getFechaReal();
+        string clave = real.texto().substr(0, 7);   // "2027-03"
+        int* cantidad = fechasPorMes.buscar(clave);
+        if (cantidad == nullptr) fechasPorMes.insertar(clave, 1);
+        else (*cantidad)++;
+        if (real > ultima) ultima = real;
+        if (g.fueCorrida()) corridas++;
+    });
+    cout << "Total: " << total << " fechas (" << corridas << " corridas)." << endl;
+
+    // Se revisa mes por mes, desde el mes inicial hasta el mes de la ultima fecha
+    // (o el de la fecha final, el que sea mas tarde)
+    Fecha hasta = ultima > fin ? ultima : fin;
+    int mes = inicio.getMes(), anio = inicio.getAnio();
+    int especiales = 0;
+    cout << endl << "Meses con 0 o con 2 fechas:" << endl;
+    while (anio < hasta.getAnio() || (anio == hasta.getAnio() && mes <= hasta.getMes())) {
+        string clave = to_string(anio) + "-" + (mes < 10 ? "0" : "") + to_string(mes);
+        int* cantidad = fechasPorMes.buscar(clave);
+        int c = cantidad == nullptr ? 0 : *cantidad;
+        if (c != 1) {
+            cout << "   " << Fecha::nombreMes(mes) << " " << anio << ": " << c
+                 << (c == 1 ? " fecha" : " fechas") << endl;
+            especiales++;
+        }
+        mes++;
+        if (mes > 12) {
+            mes = 1;
+            anio++;
+        }
+    }
+    if (especiales == 0) cout << "   (ninguno: todos los meses tienen una fecha)" << endl;
+    if (ultima > fin)
+        cout << "Nota: la ultima fecha real (" << ultima << ") cae despues de la fecha final porque se corrio hacia adelante." << endl;
 }

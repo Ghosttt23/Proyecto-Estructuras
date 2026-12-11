@@ -7,7 +7,7 @@ rem  CAL son los .cpp que necesita el Validador (fechas y feriados).
 rem ==========================================================================
 cd /d "%~dp0.."
 if not exist pruebas\bin mkdir pruebas\bin
-set CAL=src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp
+set CAL=src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp
 
 g++ -std=c++11 -Iinclude pruebas/pruebaEstructuras.cpp -o pruebas/bin/pruebaEstructuras.exe || goto error
 g++ -std=c++11 -Iinclude pruebas/pruebaValidador.cpp %CAL% -o pruebas/bin/pruebaValidador.exe || goto error

@@ -241,16 +241,15 @@ Fecha Validador::leerFecha(string mensaje) {
     return Fecha(texto);
 }
 
-// La fecha final no puede ser anterior a la inicial y el rango (contando ambas)
-// no puede tener mas de maxDias dias
-Fecha Validador::leerFechaFinal(string mensaje, Fecha inicial, int maxDias) {
-    Fecha limite = inicial + (maxDias - 1);
+// La fecha final no puede ser anterior a la inicial ni posterior al limite
+// (el limite evita rangos demasiado largos)
+Fecha Validador::leerFechaFinal(string mensaje, Fecha inicial, Fecha limite) {
     Fecha fin = leerFecha(mensaje);
     while (fin < inicial || fin > limite) {
         if (fin < inicial)
             cout << "   [!] La fecha final no puede ser anterior a la inicial (" << inicial << ")." << endl;
         else
-            cout << "   [!] El rango es muy largo: maximo " << maxDias << " dias (hasta " << limite << ")." << endl;
+            cout << "   [!] El rango es muy largo: la fecha final puede ser como maximo el " << limite << "." << endl;
         fin = leerFecha(mensaje);
     }
     return fin;

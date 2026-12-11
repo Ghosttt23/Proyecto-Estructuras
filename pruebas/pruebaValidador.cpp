@@ -2,7 +2,7 @@
 //  pruebaValidador.cpp
 //  Prueba las validaciones con datos correctos e incorrectos.
 //  Compilar: g++ -Iinclude pruebas/pruebaValidador.cpp src/servicios/Validador.cpp
-//            src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp -o pruebaValidador
+//            src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp -o pruebaValidador
 // ============================================================================
 #include "servicios/Validador.h"
 #include "Comprobar.h"

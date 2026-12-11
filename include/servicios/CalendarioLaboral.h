@@ -25,6 +25,7 @@
 #define SERVICIOS_CALENDARIO_LABORAL_H
 
 #include "modelo/Feriado.h"
+#include "modelo/FechaGenerada.h"
 #include "estructuras/ListaDoble.h"
 #include "estructuras/TablaHash.h"
 
@@ -37,6 +38,7 @@ private:
 public:
     static const int FERIADOS_NACIONALES = 11;   // feriados que se calculan cada anio
     static const int MAX_DIAS_RANGO = 366;       // maximo de dias al listar un rango
+    static const int MAX_ANIOS_DIA_FIJO = 10;    // maximo de anios al generar fechas de un dia fijo
 
     // ---- Calculo de los feriados ----
     static Fecha domingoDePascua(int anio);
@@ -50,6 +52,14 @@ public:
     static string nombreFeriado(const Fecha& f);    // "" si no es feriado
     static bool esLaborable(const Fecha& f);        // ni fin de semana ni feriado
     static Fecha siguienteLaborable(const Fecha& f);   // el primer laborable DESPUES de f
+    static string motivoNoLaborable(const Fecha& f);   // "Sabado", "feriado: Navidad" o "" si es laborable
+
+    // ---- Fechas de un dia fijo del mes ----
+    // El dia fijo es el dia de "inicio" (ej. 30). Cada mes hasta "fin" se toma ese dia;
+    // si no es laborable se corre HACIA ADELANTE al siguiente laborable, y si el mes
+    // no tiene ese dia (30 de febrero) pasa al dia 1 del mes siguiente (y de ahi al
+    // siguiente laborable). Llena la lista (la vacia antes) y devuelve cuantas genero.
+    static int generarFechasDiaFijo(Fecha inicio, Fecha fin, ListaDoble<FechaGenerada>& lista);
 
     // ---- Feriados extra (archivo feriados_extra.txt) ----
     // Devuelve false si el archivo no existe. Las lineas invalidas, repetidas o que
@@ -62,6 +72,7 @@ public:
     // ---- Reportes en pantalla ----
     static void mostrarFeriadosDelAnio(int anio);
     static void mostrarDiasLaborables(Fecha inicio, Fecha fin);   // fin no anterior a inicio
+    static void mostrarFechasDiaFijo(Fecha inicio, Fecha fin);    // tabla + resumen de meses con 0 o 2 fechas
 };
 
 #endif

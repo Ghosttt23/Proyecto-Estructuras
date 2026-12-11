@@ -2,7 +2,7 @@
 //  pruebaGrafo.cpp
 //  Prueba el grafo del campus y el algoritmo de Dijkstra.
 //  Compilar: g++ -Iinclude pruebas/pruebaGrafo.cpp src/estructuras/GrafoCampus.cpp src/servicios/Validador.cpp
-//            src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp -o pruebaGrafo
+//            src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp -o pruebaGrafo
 // ============================================================================
 #include "estructuras/GrafoCampus.h"
 #include "Comprobar.h"

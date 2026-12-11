@@ -76,6 +76,18 @@ Fecha Fecha::hoy() {
     return Fecha(t->tm_mday, t->tm_mon + 1, t->tm_year + 1900);
 }
 
+string Fecha::nombreMes(int m) {
+    switch (m) {
+        case 1: return "Enero";       case 2: return "Febrero";
+        case 3: return "Marzo";       case 4: return "Abril";
+        case 5: return "Mayo";        case 6: return "Junio";
+        case 7: return "Julio";       case 8: return "Agosto";
+        case 9: return "Septiembre";  case 10: return "Octubre";
+        case 11: return "Noviembre";  case 12: return "Diciembre";
+        default: return "";
+    }
+}
+
 // ---------------------------- Getters y setters ----------------------------
 
 int Fecha::getDia() const  { return dia; }
@@ -136,6 +148,14 @@ string Fecha::textoConDia() const {
     string nombre = nombreDia();
     nombre.at(0) = nombre.at(0) - 'A' + 'a';
     return nombre + " " + texto();
+}
+
+// Si la fecha es 29 de febrero y el anio nuevo no es bisiesto, queda en 28 de febrero
+Fecha Fecha::sumarAnios(int n) const {
+    int a = anio + n;
+    int d = dia;
+    if (d > diasDelMes(mes, a)) d = diasDelMes(mes, a);
+    return Fecha(d, mes, a);
 }
 
 int Fecha::enNumero() const { return anio * 10000 + mes * 100 + dia; }

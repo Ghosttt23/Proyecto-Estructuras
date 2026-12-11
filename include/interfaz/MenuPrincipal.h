@@ -44,6 +44,7 @@ private:
     // ---- Opciones del calendario ----
     void consultarFecha();
     void listarDiasLaborables();
+    void generarFechasDiaFijo();
 
     // ---- Ayudas ----
     void titulo(string texto);
