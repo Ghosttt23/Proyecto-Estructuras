@@ -36,8 +36,8 @@ Los mensajes de rechazo explican el motivo (por ejemplo: *"llegó tarde, la entr
 | 1.1 TDA y **plantillas** (clases genéricas) | `ListaDoble<T>`, `Pila<T>`, `TablaHash<V>`, `Ordenamiento`, `Busqueda` |
 | 1.1 Sobrecarga de operadores y funciones | `Hora` (`+ - < > <= >= == != <<`), `Fecha` (`++ -- + - == != < <= > >= <<`), `Feriado` (`<<`), `BloqueHorario`, `Docente` (`== < = <<`), constructores sobrecargados, `asignarClase` |
 | 1.1 Memoria dinámica | Nodos con `new/delete`; arreglo dinámico de clases en `Docente` (regla de tres); arreglos del grafo y de los reportes |
-| 1.2 **Recursividad** | `QuickSort`, `binariaRecursiva`, `ListaDoble::contarRecursivo`, todo `ArbolBinario` (insertar, buscar, eliminar, recorridos, altura), dibujo del árbol de rutas |
-| 1.3 **Árboles** | `ArbolBinario<T, Comparador>`: árbol binario de búsqueda (ABB) con los docentes por apellido. Insertar, buscar y eliminar recursivos (hoja, un hijo, dos hijos con sucesor inorden), recorridos inorden / preorden / postorden / por niveles, altura, hojas y dibujo. Además, el **árbol de rutas más cortas** que genera Dijkstra (`GrafoCampus::mostrarArbolDeRutas`) |
+| 1.2 **Recursividad** | `QuickSort`, `binariaRecursiva`, `ListaDoble::contarRecursivo`, `ArbolBinario` (construir, buscar, recorridos, altura), dibujo del árbol de rutas |
+| 1.3 **Árboles** | `ArbolBinario<T, Comparador>`: árbol binario de búsqueda (ABB) **solo para buscar** docentes por apellido. No tiene insertar ni eliminar: los datos ya están en la lista, así que se pasan de la lista a un arreglo, se ordenan (ShellSort) y el árbol se construye recursivamente tomando el del medio como raíz (queda balanceado). Búsqueda recursiva, recorridos inorden / preorden / postorden / por niveles, altura, hojas y dibujo. Además, el **árbol de rutas más cortas** que genera Dijkstra (`GrafoCampus::mostrarArbolDeRutas`) |
 | 1.3 **Listas** | `ListaDoble<T>`: docentes (se recorren inicio→fin y fin→inicio) e historial de asistencias |
 | 1.4 **Pilas** | `Pila<T>`: reconstruye la ruta de Dijkstra en orden |
 | 2.1 **Ordenamiento** | `QuickSort` (antes de la búsqueda binaria y para ordenar los feriados del año) y `ShellSort` (docentes por apellido) |
@@ -63,9 +63,10 @@ Al marcar asistencia en un día no laborable el sistema explica el motivo, por e
 
 ### Árboles
 
-Menú **3 → 4** dibuja el árbol binario de búsqueda de docentes (ordenado por apellido, luego nombre y cédula) y muestra sus recorridos inorden (sale ordenado), preorden, postorden y por niveles, junto con la raíz, nodos, hojas y altura.
+El árbol binario de búsqueda se usa **solo para buscar**. Los docentes se registran y eliminan en la lista; cuando se necesita el árbol, se arma desde la lista: los punteros a los docentes pasan a un arreglo, se ordenan por apellido (luego nombre y cédula) y el del medio queda como raíz, recursivamente, así que el árbol sale balanceado. Al terminar se libera.
+
+Menú **3 → 4** dibuja ese árbol y muestra sus recorridos inorden (sale ordenado), preorden, postorden y por niveles, junto con la raíz, nodos, hojas y altura.
 Menú **3 → 5** busca a todos los docentes de un apellido bajando por el árbol (izquierda si es menor, derecha si es mayor) y muestra cuántos nodos revisó frente a la búsqueda secuencial.
-El árbol se actualiza al registrar y al eliminar docentes (eliminación con los 3 casos: hoja, un hijo y dos hijos).
 
 Menú **4 → 8** dibuja el **árbol de rutas más cortas**: Dijkstra guarda en `previo` desde qué lugar se llega a cada uno; uniendo cada lugar con su `previo` se forma un árbol cuya raíz es el punto referencial.
 

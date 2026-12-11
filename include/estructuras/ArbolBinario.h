@@ -1,30 +1,36 @@
 // ============================================================================
 //  ArbolBinario.h
-//  QUE ES: un ARBOL BINARIO DE BUSQUEDA (ABB) GENERICO (plantilla).
-//  Cada nodo tiene un dato y dos hijos:
+//  QUE ES: un ARBOL BINARIO DE BUSQUEDA (ABB) GENERICO (plantilla) que se
+//  usa SOLO PARA BUSCAR. Cada nodo tiene un dato y dos hijos:
 //     - a la IZQUIERDA van los datos MENORES
 //     - a la DERECHA van los datos MAYORES
-//  Asi, para buscar no se revisa todo: en cada nodo se decide si bajar por
-//  la izquierda o por la derecha (como la busqueda binaria).
+//  Para buscar no se revisa todo: en cada nodo se decide si bajar por la
+//  izquierda o por la derecha (como la busqueda binaria).
+//
+//  NO TIENE insertar NI eliminar: los datos ya estan guardados en la lista
+//  (ListaDoble). Cuando se necesita buscar, se pasan los datos de la lista a
+//  un arreglo y el arbol se CONSTRUYE de una sola vez:
+//     1) se ordena el arreglo (ShellSort)
+//     2) el elemento del MEDIO es la raiz
+//     3) la mitad izquierda forma el subarbol izquierdo y la derecha el
+//        derecho, con la misma regla (RECURSIVIDAD)
+//  Asi el arbol queda BALANCEADO (altura minima) y se busca en O(log n).
 //
 //  Quien dice que dato es "menor" es el Comparador: una clase con una funcion
 //  static vaAntes(a, b). Ejemplo: ArbolBinario<int, MenorEntero>.
 //
-//  Casi todo es RECURSIVO: insertar, buscar, eliminar, recorridos, altura...
-//  (cada funcion se llama a si misma con el subarbol izquierdo o derecho;
-//  el caso base es el subarbol vacio, nullptr).
-//
 //  Los nodos se crean con new y se liberan con delete (memoria dinamica).
 //  Al ser una plantilla, todo el codigo vive en este .h.
 //
-//  DONDE SE USA: GestorAsistencia guarda a los docentes ordenados por
-//  apellido (ArbolBinario<Docente*, ...>).
+//  DONDE SE USA: GestorAsistencia arma un arbol de punteros a los docentes
+//  de la lista, ordenados por apellido, para buscarlos y mostrarlos.
 // ============================================================================
 #ifndef ESTRUCTURAS_ARBOL_BINARIO_H
 #define ESTRUCTURAS_ARBOL_BINARIO_H
 
 #include <iostream>
 #include <string>
+#include "algoritmos/Ordenamiento.h"
 using namespace std;
 
 template <typename T, typename Comparador>
@@ -41,27 +47,21 @@ private:
         }
     };
 
-    Nodo* raiz;               // nullptr cuando el arbol esta vacio
+    Nodo* raiz;                  // nullptr cuando el arbol esta vacio
     int cantidad;
     mutable int comparaciones;   // cuantos nodos reviso la ultima busqueda
 
-    // Dos datos son "iguales" si ninguno va antes que el otro
-    static bool sonIguales(const T& a, const T& b) {
-        return !Comparador::vaAntes(a, b) && !Comparador::vaAntes(b, a);
-    }
-
     // ---------------- Funciones recursivas (reciben un subarbol) ----------------
 
-    // Inserta bajando por la izquierda o la derecha hasta encontrar un lugar vacio.
-    // "n" se pasa por referencia al puntero para poder colgar el nodo nuevo ahi.
-    bool insertarEn(Nodo*& n, const T& d) {
-        if (n == nullptr) {                       // caso base: lugar vacio
-            n = new Nodo(d);
-            return true;
-        }
-        if (Comparador::vaAntes(d, n->dato)) return insertarEn(n->izquierdo, d);
-        if (Comparador::vaAntes(n->dato, d)) return insertarEn(n->derecho, d);
-        return false;                             // ya existe: no se repite
+    // Construye el subarbol con el tramo [izq, der] del arreglo ORDENADO.
+    // El del medio es la raiz; cada mitad se construye igual (recursividad).
+    Nodo* construirEn(T* ordenados, int izq, int der) {
+        if (izq > der) return nullptr;                        // caso base: tramo vacio
+        int medio = (izq + der) / 2;
+        Nodo* n = new Nodo(*(ordenados + medio));
+        n->izquierdo = construirEn(ordenados, izq, medio - 1);
+        n->derecho = construirEn(ordenados, medio + 1, der);
+        return n;
     }
 
     Nodo* buscarEn(Nodo* n, const T& d) const {
@@ -72,31 +72,18 @@ private:
         return n;                                 // caso base: encontrado
     }
 
-    // El menor de un subarbol es el que esta mas a la izquierda
-    Nodo* menorDe(Nodo* n) const {
-        while (n->izquierdo != nullptr) n = n->izquierdo;
-        return n;
-    }
-
-    // Elimina "d" del subarbol. Hay 3 casos:
-    //  1) el nodo es una HOJA (sin hijos): se borra y listo
-    //  2) tiene UN hijo: el hijo ocupa su lugar
-    //  3) tiene DOS hijos: se copia aqui el SUCESOR (el menor del subarbol
-    //     derecho) y luego se elimina ese sucesor del subarbol derecho
-    bool eliminarEn(Nodo*& n, const T& d) {
-        if (n == nullptr) return false;           // no estaba
-        if (Comparador::vaAntes(d, n->dato)) return eliminarEn(n->izquierdo, d);
-        if (Comparador::vaAntes(n->dato, d)) return eliminarEn(n->derecho, d);
-
-        if (n->izquierdo != nullptr && n->derecho != nullptr) {   // caso 3
-            T sucesor = menorDe(n->derecho)->dato;   // copia: ese nodo se va a borrar
-            n->dato = sucesor;
-            return eliminarEn(n->derecho, sucesor);
-        }
-        Nodo* borrar = n;                                          // casos 1 y 2
-        n = (n->izquierdo != nullptr) ? n->izquierdo : n->derecho;  // hoja -> nullptr
-        delete borrar;
-        return true;
+    // Busca TODOS los datos que "coinciden" con una clave. clave(dato) devuelve:
+    //   < 0 si lo buscado es menor que el dato (seguir solo por la izquierda)
+    //   > 0 si es mayor (seguir solo por la derecha)
+    //   = 0 si coincide (se reporta y se sigue por ambos lados, puede haber mas)
+    template <typename Clave, typename Accion>
+    void buscarTodosEn(Nodo* n, Clave& clave, Accion& accion) const {
+        if (n == nullptr) return;
+        comparaciones++;
+        int c = clave(n->dato);
+        if (c <= 0) buscarTodosEn(n->izquierdo, clave, accion);
+        if (c == 0) accion(n->dato);
+        if (c >= 0) buscarTodosEn(n->derecho, clave, accion);
     }
 
     // Inorden: izquierda, nodo, derecha -> sale ORDENADO de menor a mayor
@@ -108,7 +95,7 @@ private:
         inordenEn(n->derecho, accion);
     }
 
-    // Preorden: nodo, izquierda, derecha -> primero la raiz (sirve para copiar el arbol)
+    // Preorden: nodo, izquierda, derecha -> primero la raiz
     template <typename Accion>
     void preordenEn(Nodo* n, Accion& accion) const {
         if (n == nullptr) return;
@@ -117,7 +104,7 @@ private:
         preordenEn(n->derecho, accion);
     }
 
-    // Postorden: izquierda, derecha, nodo -> la raiz al final (sirve para borrar el arbol)
+    // Postorden: izquierda, derecha, nodo -> la raiz al final (asi se libera el arbol)
     template <typename Accion>
     void postordenEn(Nodo* n, Accion& accion) const {
         if (n == nullptr) return;
@@ -143,20 +130,6 @@ private:
         if (n == nullptr) return 0;
         if (n->izquierdo == nullptr && n->derecho == nullptr) return 1;
         return contarHojasEn(n->izquierdo) + contarHojasEn(n->derecho);
-    }
-
-    // Busca TODOS los datos que "coinciden" con una clave. clave(dato) devuelve:
-    //   < 0 si lo buscado es menor que el dato (seguir solo por la izquierda)
-    //   > 0 si es mayor (seguir solo por la derecha)
-    //   = 0 si coincide (se reporta y se sigue por ambos lados, pueden haber mas)
-    template <typename Clave, typename Accion>
-    void buscarTodosEn(Nodo* n, Clave& clave, Accion& accion) const {
-        if (n == nullptr) return;
-        comparaciones++;
-        int c = clave(n->dato);
-        if (c <= 0) buscarTodosEn(n->izquierdo, clave, accion);
-        if (c == 0) accion(n->dato);
-        if (c >= 0) buscarTodosEn(n->derecho, clave, accion);
     }
 
     // Dibuja el arbol "acostado": la raiz a la izquierda, el subarbol derecho
@@ -189,13 +162,23 @@ public:
     ArbolBinario(const ArbolBinario&) = delete;
     ArbolBinario& operator=(const ArbolBinario&) = delete;
 
-    // ---- Operaciones basicas ----
-    bool insertar(const T& d) {                 // false si ya estaba
-        if (!insertarEn(raiz, d)) return false;
-        cantidad++;
-        return true;
+    // ---- Construir (en vez de insertar uno por uno) ----
+    // Recibe los datos que ya estan en la lista, copiados en un arreglo.
+    // OJO: ordena ese arreglo. Si ya habia un arbol, lo reemplaza.
+    void construir(T* datos, int n) {
+        vaciar();
+        Ordenamiento::shellSort(datos, n, [](const T& a, const T& b) { return Comparador::vaAntes(a, b); });
+        raiz = construirEn(datos, 0, n - 1);
+        cantidad = n;
     }
 
+    void vaciar() {
+        liberar(raiz);
+        raiz = nullptr;
+        cantidad = 0;
+    }
+
+    // ---- Busquedas ----
     T* buscar(const T& d) const {               // nullptr si no esta
         comparaciones = 0;
         Nodo* n = buscarEn(raiz, d);
@@ -204,16 +187,10 @@ public:
 
     bool contiene(const T& d) const { return buscar(d) != nullptr; }
 
-    bool eliminar(const T& d) {                 // false si no estaba
-        if (!eliminarEn(raiz, d)) return false;
-        cantidad--;
-        return true;
-    }
-
-    void vaciar() {
-        liberar(raiz);
-        raiz = nullptr;
-        cantidad = 0;
+    template <typename Clave, typename Accion>
+    void buscarTodos(Clave clave, Accion accion) const {
+        comparaciones = 0;
+        buscarTodosEn(raiz, clave, accion);
     }
 
     // ---- Recorridos (aplican "accion" a cada dato) ----
@@ -248,12 +225,6 @@ public:
         }
         delete[] cola;
         delete[] niveles;
-    }
-
-    template <typename Clave, typename Accion>
-    void buscarTodos(Clave clave, Accion accion) const {
-        comparaciones = 0;
-        buscarTodosEn(raiz, clave, accion);
     }
 
     // aTexto(dato) devuelve el texto que se muestra en cada nodo

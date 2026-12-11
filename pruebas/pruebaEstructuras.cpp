@@ -86,41 +86,42 @@ int main() {
     comprobar(Busqueda::binariaRecursiva(datos, 0, 6, 900, clave) == -1, "binaria recursiva no encuentra 900");
 
     delete[] datos;
-    cout << "--- ArbolBinario (ABB) ---" << endl;
-    //            50
-    //        30      70
-    //      20  40  60  80
-    //                    90
+    cout << "--- ArbolBinario (ABB, solo para buscar) ---" << endl;
+    // Los datos vienen desordenados (como en la lista); construir los ordena
+    // y toma el del medio como raiz:
+    //            40
+    //        20      60
+    //      10  30  50  70
     ArbolBinario<int, MenorEntero> arbol;
     comprobar(arbol.estaVacio() && arbol.altura() == 0, "arbol vacio: altura 0");
-    int valores = 0;
-    int* enOrden = new int[8];   // orden en que se insertan
-    *(enOrden + 0) = 50; *(enOrden + 1) = 30; *(enOrden + 2) = 70; *(enOrden + 3) = 20;
-    *(enOrden + 4) = 40; *(enOrden + 5) = 60; *(enOrden + 6) = 80; *(enOrden + 7) = 90;
-    for (int i = 0; i < 8; i++) if (arbol.insertar(*(enOrden + i))) valores++;
-    delete[] enOrden;
-    comprobar(valores == 8 && arbol.getCantidad() == 8 && arbol.contarNodosRecursivo() == 8, "inserta 8 y cuenta 8 recursivamente");
-    comprobar(!arbol.insertar(40), "no inserta repetidos");
-    comprobar(inordenTexto(arbol) == "20 30 40 50 60 70 80 90 ", "inorden sale ordenado");
+    int* desdeLista = new int[7];
+    *(desdeLista + 0) = 40; *(desdeLista + 1) = 10; *(desdeLista + 2) = 70; *(desdeLista + 3) = 20;
+    *(desdeLista + 4) = 60; *(desdeLista + 5) = 30; *(desdeLista + 6) = 50;
+    arbol.construir(desdeLista, 7);
+    delete[] desdeLista;
+    comprobar(arbol.getCantidad() == 7 && arbol.contarNodosRecursivo() == 7, "construye con 7 y cuenta 7 recursivamente");
+    comprobar(*arbol.getRaiz() == 40, "la raiz es el del medio (40)");
+    comprobar(inordenTexto(arbol) == "10 20 30 40 50 60 70 ", "inorden sale ordenado");
     string pre = "", post = "", niveles = "";
     arbol.preorden([&](const int& x) { pre += to_string(x) + " "; });
     arbol.postorden([&](const int& x) { post += to_string(x) + " "; });
     arbol.porNiveles([&](const int& x, int nivel) { niveles += to_string(x) + "/" + to_string(nivel) + " "; });
-    comprobar(pre == "50 30 20 40 70 60 80 90 ", "preorden: raiz primero");
-    comprobar(post == "20 40 30 60 90 80 70 50 ", "postorden: raiz al final");
-    comprobar(niveles == "50/0 30/1 70/1 20/2 40/2 60/2 80/2 90/3 ", "por niveles (con cola en arreglo dinamico)");
-    comprobar(arbol.altura() == 4 && arbol.contarHojas() == 4, "altura 4 y 4 hojas (20, 40, 60, 90)");
-    comprobar(*arbol.buscar(60) == 60 && arbol.getComparaciones() == 3, "busca 60 revisando 3 nodos (50, 70, 60)");
-    comprobar(arbol.buscar(65) == nullptr, "65 no esta");
-
-    comprobar(arbol.eliminar(20) && inordenTexto(arbol) == "30 40 50 60 70 80 90 ", "elimina una hoja (20)");
-    comprobar(arbol.eliminar(80) && inordenTexto(arbol) == "30 40 50 60 70 90 ", "elimina un nodo con un hijo (80)");
-    comprobar(arbol.eliminar(50) && *arbol.getRaiz() == 60, "elimina la raiz con dos hijos: sube el sucesor 60");
-    comprobar(inordenTexto(arbol) == "30 40 60 70 90 " && arbol.getCantidad() == 5, "sigue ordenado con 5 nodos");
-    comprobar(!arbol.eliminar(50), "no elimina lo que no esta");
+    comprobar(pre == "40 20 10 30 60 50 70 ", "preorden: raiz primero");
+    comprobar(post == "10 30 20 50 70 60 40 ", "postorden: raiz al final");
+    comprobar(niveles == "40/0 20/1 60/1 10/2 30/2 50/2 70/2 ", "por niveles (con cola en arreglo dinamico)");
+    comprobar(arbol.altura() == 3 && arbol.contarHojas() == 4, "balanceado: altura 3 y 4 hojas");
+    comprobar(*arbol.buscar(70) == 70 && arbol.getComparaciones() == 3, "busca 70 revisando 3 nodos (40, 60, 70)");
+    comprobar(arbol.buscar(35) == nullptr && arbol.getComparaciones() == 3, "35 no esta (revisa 40, 20, 30)");
     int coinciden = 0;
-    arbol.buscarTodos([](const int& x) { return 35 < x ? -1 : (35 > x ? 1 : 0); }, [&](const int&) { coinciden++; });
-    comprobar(coinciden == 0, "buscarTodos(35) no encuentra nada");
+    arbol.buscarTodos([](const int& x) { return 50 < x ? -1 : (50 > x ? 1 : 0); }, [&](const int&) { coinciden++; });
+    comprobar(coinciden == 1, "buscarTodos(50) encuentra 1");
+
+    int* otraLista = new int[15];   // 1..15 al reves
+    for (int i = 0; i < 15; i++) *(otraLista + i) = 15 - i;
+    arbol.construir(otraLista, 15);
+    delete[] otraLista;
+    comprobar(arbol.getCantidad() == 15 && *arbol.getRaiz() == 8, "reconstruir reemplaza el arbol (raiz 8)");
+    comprobar(arbol.altura() == 4, "15 datos: altura 4 (log2 de 16), no 15 como una lista");
     arbol.vaciar();
     comprobar(arbol.estaVacio() && arbol.getCantidad() == 0, "vaciar libera todo");
 

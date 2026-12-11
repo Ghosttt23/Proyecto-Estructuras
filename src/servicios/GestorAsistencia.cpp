@@ -23,7 +23,7 @@ GestorAsistencia::GestorAsistencia() {
 
 string GestorAsistencia::getMensaje() const { return mensaje; }
 
-bool OrdenPorApellido::vaAntes(Docente* const& a, Docente* const& b) {
+bool OrdenPorApellido::vaAntes(const Docente* const& a, const Docente* const& b) {
     string apeA = Validador::aMayusculas(a->getApellido()), apeB = Validador::aMayusculas(b->getApellido());
     if (apeA != apeB) return apeA < apeB;
     string nomA = Validador::aMayusculas(a->getNombre()), nomB = Validador::aMayusculas(b->getNombre());
@@ -49,10 +49,9 @@ bool GestorAsistencia::registrarDocente(string ced, string nom, string ape) {
         mensaje = "Ya existe un docente con la cedula " + ced + ".";
         return false;
     }
-    // Se guarda en la lista y su direccion en la tabla hash y en el arbol
+    // Se guarda en la lista y su direccion en la tabla hash
     Docente* guardado = docentes.insertarFinal(nuevo);
     indiceDocentes.insertar(ced, guardado);
-    arbolApellidos.insertar(guardado);
     mensaje = "Docente " + guardado->nombreCompleto() + " registrado.";
     return true;
 }
@@ -145,9 +144,8 @@ bool GestorAsistencia::eliminarDocente(string ced) {
         if (a.getCedula() == ced) indiceAsistencias.eliminar(a.clave());
     });
     int borradas = asistencias.eliminarSi([&](const Asistencia& a) { return a.getCedula() == ced; });
-    // 3) Lo quita del arbol, del indice y de la lista (despues de esto el puntero d ya no sirve)
+    // 3) Lo quita del indice y de la lista (despues de esto el puntero d ya no sirve)
     string nombre = d->nombreCompleto();
-    arbolApellidos.eliminar(d);
     indiceDocentes.eliminar(ced);
     docentes.eliminarSi([&](const Docente& x) { return x.getCedula() == ced; });
 
@@ -205,29 +203,43 @@ void GestorAsistencia::listarPorApellido() const {
     delete[] arreglo;
 }
 
-// Muestra el arbol binario de busqueda de docentes y sus recorridos
+// El arbol NO guarda docentes propios: se llena con punteros a los docentes que
+// ya estan en la lista. El arreglo dinamico solo sirve para construirlo.
+void GestorAsistencia::armarArbolDocentes(ArbolBinario<const Docente*, OrdenPorApellido>& arbol) const {
+    int n = docentes.getCantidad();
+    const Docente** arreglo = new const Docente*[n];
+    int i = 0;
+    docentes.recorrerAdelante([&](const Docente& d) { *(arreglo + i++) = &d; });
+    arbol.construir(arreglo, n);   // ordena el arreglo y arma el arbol balanceado
+    delete[] arreglo;              // el arbol ya tiene sus propios nodos
+}
+
+// Arma el arbol desde la lista y muestra su dibujo y sus recorridos
 void GestorAsistencia::mostrarArbolDocentes() const {
-    if (arbolApellidos.estaVacio()) {
+    if (docentes.estaVacia()) {
         cout << "No hay docentes registrados." << endl;
         return;
     }
-    auto texto = [](Docente* const& d) { return d->getApellido() + " " + d->getNombre(); };
+    ArbolBinario<const Docente*, OrdenPorApellido> arbolApellidos;
+    armarArbolDocentes(arbolApellidos);
+    auto texto = [](const Docente* const& d) { return d->getApellido() + " " + d->getNombre(); };
     cout << "Arbol binario de busqueda de docentes por apellido" << endl;
+    cout << "Se armo desde la lista: se ordenaron (ShellSort) y el del medio quedo como raiz." << endl;
     cout << "(acostado: la raiz a la izquierda, los MAYORES arriba y los MENORES abajo)" << endl << endl;
     arbolApellidos.dibujar(texto);
 
     cout << endl << "Inorden (izq, raiz, der) -> ordenado:" << endl;
     int n = 1;
-    arbolApellidos.inorden([&](Docente* const& d) {
+    arbolApellidos.inorden([&](const Docente* const& d) {
         cout << "   " << setw(3) << n++ << ") " << left << setw(28) << d->nombreCompleto() << right << d->getCedula() << endl;
     });
     cout << "Preorden  (raiz, izq, der):";
-    arbolApellidos.preorden([](Docente* const& d) { cout << " " << d->getApellido(); });
+    arbolApellidos.preorden([](const Docente* const& d) { cout << " " << d->getApellido(); });
     cout << endl << "Postorden (izq, der, raiz):";
-    arbolApellidos.postorden([](Docente* const& d) { cout << " " << d->getApellido(); });
+    arbolApellidos.postorden([](const Docente* const& d) { cout << " " << d->getApellido(); });
     cout << endl << "Por niveles:";
     int nivelActual = -1;
-    arbolApellidos.porNiveles([&](Docente* const& d, int nivel) {
+    arbolApellidos.porNiveles([&](const Docente* const& d, int nivel) {
         if (nivel != nivelActual) {
             cout << endl << "   nivel " << nivel << ":";
             nivelActual = nivel;
@@ -240,19 +252,26 @@ void GestorAsistencia::mostrarArbolDocentes() const {
          << " | altura: " << arbolApellidos.altura() << endl;
 }
 
-// Baja por el arbol comparando solo el apellido: si es menor va a la izquierda,
-// si es mayor a la derecha; si coincide lo muestra y sigue por ambos lados
+// Arma el arbol desde la lista y baja por el comparando solo el apellido: si es
+// menor va a la izquierda, si es mayor a la derecha; si coincide lo muestra y
+// sigue por ambos lados (puede haber varios docentes con ese apellido)
 void GestorAsistencia::buscarPorApellido(string apellido) const {
+    if (docentes.estaVacia()) {
+        cout << "No hay docentes registrados." << endl;
+        return;
+    }
+    ArbolBinario<const Docente*, OrdenPorApellido> arbolApellidos;
+    armarArbolDocentes(arbolApellidos);
     string buscado = Validador::aMayusculas(apellido);
     int encontrados = 0;
     arbolApellidos.buscarTodos(
-        [&](Docente* const& d) {
+        [&](const Docente* const& d) {
             string ape = Validador::aMayusculas(d->getApellido());
             if (buscado < ape) return -1;
             if (buscado > ape) return 1;
             return 0;
         },
-        [&](Docente* const& d) {
+        [&](const Docente* const& d) {
             cout << "   " << *d << endl;
             encontrados++;
         });

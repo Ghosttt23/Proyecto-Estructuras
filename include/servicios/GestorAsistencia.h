@@ -9,7 +9,8 @@
 //   - TablaHash<string>        "bloque|AULA" -> cedula (aula ocupada en ese bloque)
 //   - ListaDoble<Asistencia>   historial de asistencias
 //   - TablaHash<Asistencia*>   "cedula|fecha|bloque" -> asistencia (evita repetidos)
-//   - ArbolBinario<Docente*>   docentes ordenados por apellido (arbol binario de busqueda)
+//   - ArbolBinario<Docente*>   SOLO para buscar por apellido: se arma desde la lista
+//                              de docentes cuando se necesita (no se inserta aparte)
 //   - GrafoCampus              mapa del campus para rutas mas cortas (Dijkstra)
 //
 //  REGLAS:
@@ -35,16 +36,15 @@
 #include "modelo/Asistencia.h"
 
 // Regla de orden del arbol de docentes: por apellido, luego nombre (sin importar
-// mayusculas) y, si se llaman igual, por cedula. Asi ningun docente se "repite".
+// mayusculas) y, si se llaman igual, por cedula.
 struct OrdenPorApellido {
-    static bool vaAntes(Docente* const& a, Docente* const& b);
+    static bool vaAntes(const Docente* const& a, const Docente* const& b);
 };
 
 class GestorAsistencia {
 private:
     ListaDoble<Docente> docentes;
     TablaHash<Docente*> indiceDocentes;
-    ArbolBinario<Docente*, OrdenPorApellido> arbolApellidos;   // apunta a los docentes de la lista
     TablaHash<string> aulasOcupadas;
     ListaDoble<Asistencia> asistencias;
     TablaHash<Asistencia*> indiceAsistencias;
@@ -55,6 +55,8 @@ private:
     static string claveAula(int bloque, const string& aula);   // "1|A-204"
     bool validarNuevaClase(Docente* d, int bloque, string materia, string aula, bool exigirMapa);
     bool hoyEsLaborable(const string& hoy);   // si no lo es, explica el motivo en "mensaje"
+    // Pasa los docentes de la lista a un arreglo y con el arma el arbol (para buscar)
+    void armarArbolDocentes(ArbolBinario<const Docente*, OrdenPorApellido>& arbol) const;
     void imprimirRuta(const string& origen, const string& destino);
 
 public:
