@@ -1,7 +1,8 @@
 // ============================================================================
 //  pruebaModelo.cpp
 //  Prueba Hora, BloqueHorario (reglas de 10 minutos) y Docente (arreglo dinamico).
-//  Compilar: g++ -Iinclude pruebas/pruebaModelo.cpp src/modelo/*.cpp src/servicios/Validador.cpp -o pruebaModelo
+//  Compilar: g++ -Iinclude pruebas/pruebaModelo.cpp src/modelo/*.cpp src/servicios/Validador.cpp
+//            src/servicios/CalendarioLaboral.cpp -o pruebaModelo
 // ============================================================================
 #include "modelo/Docente.h"
 #include "Comprobar.h"

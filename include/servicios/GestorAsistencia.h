@@ -16,7 +16,8 @@
 //   - un docente no dicta dos clases en el mismo bloque
 //   - dos docentes no usan la misma aula en el mismo bloque
 //   - el aula debe existir en el mapa del campus
-//   - la asistencia solo se marca HOY, de lunes a viernes, y no con hora futura
+//   - la asistencia solo se marca HOY, en un dia laborable (de lunes a viernes
+//     y que no sea feriado, ver CalendarioLaboral) y no con hora futura
 //   - entrada: hasta 10 min despues del inicio; salida: desde 10 min antes del fin
 //   - no hay salida sin entrada, ni entradas/salidas repetidas
 //
@@ -44,12 +45,14 @@ private:
 
     static string claveAula(int bloque, const string& aula);   // "1|A-204"
     bool validarNuevaClase(Docente* d, int bloque, string materia, string aula, bool exigirMapa);
+    bool hoyEsLaborable(const string& hoy);   // si no lo es, explica el motivo en "mensaje"
     void imprimirRuta(const string& origen, const string& destino);
 
 public:
     static const string ARCHIVO_DOCENTES;
     static const string ARCHIVO_ASISTENCIAS;
     static const string ARCHIVO_CAMPUS;
+    static const string ARCHIVO_FERIADOS_EXTRA;   // opcional, solo se lee
 
     GestorAsistencia();
     string getMensaje() const;

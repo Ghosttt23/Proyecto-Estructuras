@@ -11,8 +11,10 @@ g++ -std=c++11 -Wall -Iinclude ^
     src/main.cpp ^
     src/interfaz/MenuPrincipal.cpp ^
     src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp ^
+    src/servicios/CalendarioLaboral.cpp ^
     src/estructuras/GrafoCampus.cpp ^
-    src/modelo/Hora.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp ^
+    src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp ^
+    src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp ^
     -o sistema.exe
 if errorlevel 1 (
     echo.

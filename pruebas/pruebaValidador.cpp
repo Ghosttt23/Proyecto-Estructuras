@@ -1,7 +1,8 @@
 // ============================================================================
 //  pruebaValidador.cpp
 //  Prueba las validaciones con datos correctos e incorrectos.
-//  Compilar: g++ -Iinclude pruebas/pruebaValidador.cpp src/servicios/Validador.cpp src/modelo/Hora.cpp -o pruebaValidador
+//  Compilar: g++ -Iinclude pruebas/pruebaValidador.cpp src/servicios/Validador.cpp
+//            src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp -o pruebaValidador
 // ============================================================================
 #include "servicios/Validador.h"
 #include "Comprobar.h"
@@ -39,6 +40,8 @@ int main() {
     comprobar(!Validador::esFecha("2026-13-01") && !Validador::esFecha("2026-1-01"), "mes 13 o formato corto no");
     comprobar(Validador::nombreDia("2026-12-07") == "Lunes", "2026-12-07 es lunes");
     comprobar(!Validador::esDiaLaborable("2026-12-05"), "2026-12-05 (sabado) no es laborable");
+    comprobar(!Validador::esDiaLaborable("2026-12-25"), "2026-12-25 (viernes, Navidad) no es laborable");
+    comprobar(Validador::esDiaLaborable("2026-12-07"), "2026-12-07 (lunes) si es laborable");
     comprobar(!Validador::esFechaNoFutura("2099-01-01"), "fecha futura no");
     comprobar(Validador::esFechaNoFutura(Validador::fechaHoy()), "la fecha de hoy si");
 

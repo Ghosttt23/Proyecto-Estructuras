@@ -6,6 +6,7 @@
 #include "servicios/GestorAsistencia.h"
 #include "servicios/Validador.h"
 #include "servicios/Persistencia.h"
+#include "servicios/CalendarioLaboral.h"
 #include "algoritmos/Ordenamiento.h"
 #include "algoritmos/Busqueda.h"
 #include <iomanip>
@@ -13,6 +14,7 @@
 const string GestorAsistencia::ARCHIVO_DOCENTES = "docentes.txt";
 const string GestorAsistencia::ARCHIVO_ASISTENCIAS = "asistencias.txt";
 const string GestorAsistencia::ARCHIVO_CAMPUS = "campus.txt";
+const string GestorAsistencia::ARCHIVO_FERIADOS_EXTRA = "feriados_extra.txt";
 
 GestorAsistencia::GestorAsistencia() {
     puntoReferencial = "ENTRADA";
@@ -205,6 +207,21 @@ void GestorAsistencia::mostrarTablaHash() const {
 //                                 ASISTENCIA
 // ============================================================================
 
+// Revisa con el CalendarioLaboral que hoy se trabaje. Si no, explica por que
+// y cual es el proximo dia laborable.
+bool GestorAsistencia::hoyEsLaborable(const string& hoy) {
+    Fecha f(hoy);
+    Feriado feriado;
+    if (CalendarioLaboral::buscarFeriado(f, feriado))
+        mensaje = "Hoy es feriado (" + feriado.getNombre() + "): no se puede registrar asistencia.";
+    else if (f.esFinDeSemana())
+        mensaje = "Hoy es " + f.nombreDia() + ": no se labora en la universidad.";
+    else
+        return true;
+    mensaje += " El proximo dia laborable es el " + CalendarioLaboral::siguienteLaborable(f).textoConDia() + ".";
+    return false;
+}
+
 bool GestorAsistencia::marcarEntrada(string ced, Hora h) {
     Docente* d = buscarDocente(ced);
     if (d == nullptr) {
@@ -212,10 +229,7 @@ bool GestorAsistencia::marcarEntrada(string ced, Hora h) {
         return false;
     }
     string hoy = Validador::fechaHoy();
-    if (!Validador::esDiaLaborable(hoy)) {
-        mensaje = "Hoy es " + Validador::nombreDia(hoy) + ": no hay clases sabados ni domingos.";
-        return false;
-    }
+    if (!hoyEsLaborable(hoy)) return false;
     Hora ahora = Hora::horaActual();
     if (h > ahora) {
         mensaje = "La hora " + h.texto() + " todavia no llega (son las " + ahora.texto() + ").";
@@ -250,10 +264,7 @@ bool GestorAsistencia::marcarSalida(string ced, Hora h) {
         return false;
     }
     string hoy = Validador::fechaHoy();
-    if (!Validador::esDiaLaborable(hoy)) {
-        mensaje = "Hoy es " + Validador::nombreDia(hoy) + ": no hay clases sabados ni domingos.";
-        return false;
-    }
+    if (!hoyEsLaborable(hoy)) return false;
     Hora ahora = Hora::horaActual();
     if (h > ahora) {
         mensaje = "La hora " + h.texto() + " todavia no llega (son las " + ahora.texto() + ").";
@@ -615,6 +626,8 @@ bool GestorAsistencia::restaurarClase(string ced, int bloque, string materia, st
     return true;
 }
 
+// Las asistencias de dias no laborables (fin de semana o feriado) se rechazan
+// y Persistencia las cuenta como lineas ignoradas
 bool GestorAsistencia::restaurarAsistencia(string fecha, string ced, int bloque, string entrada, string salida) {
     if (!Validador::esFechaNoFutura(fecha) || !Validador::esDiaLaborable(fecha)) return false;
     if (!existeDocente(ced)) return false;
@@ -643,8 +656,8 @@ bool GestorAsistencia::guardarTodo() {
     return ok;
 }
 
-// Orden de carga: primero el mapa, luego los docentes y al final las asistencias
-// (las asistencias necesitan que el docente exista)
+// Orden de carga: primero el mapa, luego los docentes, los feriados extra y al
+// final las asistencias (necesitan que el docente exista y que el dia sea laborable)
 void GestorAsistencia::cargarTodo() {
     int ignoradas = 0;
     if (!Persistencia::cargarCampus(*this, ARCHIVO_CAMPUS, ignoradas) || campus.getNumLugares() == 0) {
@@ -655,11 +668,15 @@ void GestorAsistencia::cargarTodo() {
     if (!campus.existeLugar(puntoReferencial)) puntoReferencial = campus.getNombre(0);
 
     Persistencia::cargarDocentes(*this, ARCHIVO_DOCENTES, ignoradas);
+    CalendarioLaboral::cargarFeriadosExtra(ARCHIVO_FERIADOS_EXTRA, ignoradas);
     Persistencia::cargarAsistencias(*this, ARCHIVO_ASISTENCIAS, ignoradas);
 
     mensaje = "Datos cargados: " + to_string(docentes.getCantidad()) + " docentes, " +
               to_string(asistencias.getCantidad()) + " asistencias, " +
-              to_string(campus.getNumLugares()) + " lugares en el mapa.";
+              to_string(campus.getNumLugares()) + " lugares en el mapa";
+    int extra = CalendarioLaboral::totalFeriadosExtra();
+    if (extra > 0) mensaje += ", " + to_string(extra) + " feriados extra";
+    mensaje += ".";
     if (ignoradas > 0)
         mensaje += "\nAviso: se ignoraron " + to_string(ignoradas) + " lineas con datos invalidos o repetidos.";
 }

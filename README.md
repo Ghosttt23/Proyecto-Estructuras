@@ -1,6 +1,6 @@
 # Control de Asistencia Docente — ESPE
 
-Proyecto de **Estructura de Datos** (C++). Registra los docentes, sus clases por bloque horario y su asistencia (entrada / salida).
+Proyecto de **Estructura de Datos** (C++). Registra los docentes, sus clases por bloque horario y su asistencia (entrada / salida), solo en días laborables según el calendario de Ecuador (sin fines de semana ni feriados nacionales).
 Permite buscar qué docentes tienen clase a una hora (por ejemplo, las 07:00) con **búsqueda binaria**, usa **tablas hash** para búsquedas inmediatas y modela el campus como un **grafo** para calcular, con **Dijkstra**, la ruta más corta desde un punto referencial hasta cualquier aula.
 
 ## Reglas del sistema
@@ -13,12 +13,18 @@ Permite buscar qué docentes tienen clase a una hora (por ejemplo, las 07:00) co
 | Dos docentes no usan la misma aula en el mismo bloque | hash `bloque\|AULA -> cédula` |
 | El aula debe existir en el mapa del campus | `GestorAsistencia::validarNuevaClase` |
 | Un docente debe tener al menos una clase (al registrarlo y al retirar clases) | `MenuPrincipal`, `GestorAsistencia::retirarClase` |
-| Asistencia solo con la fecha de **hoy**, de lunes a viernes, y nunca con una hora futura | `GestorAsistencia::marcarEntrada/Salida` |
+| Asistencia solo con la fecha de **hoy**, en un día laborable, y nunca con una hora futura | `GestorAsistencia::marcarEntrada/Salida` |
+| Día laborable = de lunes a viernes y que no sea feriado nacional ni feriado extra; si no lo es, se indica el motivo y el próximo día laborable | `CalendarioLaboral::esLaborable`, `Validador::esDiaLaborable` |
+| Feriados que no se trasladan: 1 de enero, Carnaval (lunes y martes, 48 y 47 días antes de Pascua), Viernes Santo (2 días antes de Pascua), 25 de diciembre | `CalendarioLaboral::feriadosDelAnio` |
+| Domingo de Pascua con el algoritmo de Gauss / Meeus | `CalendarioLaboral::domingoDePascua` |
+| Traslado (Ley 2016) de 1 may, 24 may, 10 ago, 9 oct, 2 y 3 nov: sábado → viernes anterior, domingo → lunes siguiente, martes → lunes anterior, miércoles o jueves → viernes de esa semana, lunes o viernes no se mueve | `CalendarioLaboral::trasladar` |
+| Difuntos se traslada con la regla y la Independencia de Cuenca es el día siguiente al Difuntos ya trasladado | `CalendarioLaboral::feriadosDelAnio` |
+| Feriados extra (decretos o locales) en `feriados_extra.txt`, opcional | `CalendarioLaboral::cargarFeriadosExtra` |
 | Entrada: desde el inicio hasta 10 min después (07:00–07:10) | `BloqueHorario::permiteEntrada` |
 | Salida: desde 10 min antes del fin hasta el fin (08:50–09:00) | `BloqueHorario::permiteSalida` |
 | No hay salida sin entrada; no se repiten entradas ni salidas | hash `cédula\|fecha\|bloque` |
 | Al eliminar un docente se liberan sus aulas y se borran sus asistencias | `GestorAsistencia::eliminarDocente` |
-| Los archivos se vuelven a validar al cargarlos; líneas dañadas o repetidas se ignoran y se avisa cuántas | `Persistencia` + `restaurar*` |
+| Los archivos se vuelven a validar al cargarlos; líneas dañadas o repetidas (y asistencias de días no laborables) se ignoran y se avisa cuántas | `Persistencia` + `restaurar*`, `CalendarioLaboral::cargarFeriadosExtra` |
 
 Los mensajes de rechazo explican el motivo (por ejemplo: *"llegó tarde, la entrada del bloque 1 se cerró a las 07:10"*).
 
@@ -27,13 +33,13 @@ Los mensajes de rechazo explican el motivo (por ejemplo: *"llegó tarde, la entr
 | Tema (sílabo) | Dónde |
 |---|---|
 | 1.1 TDA y **plantillas** (clases genéricas) | `ListaDoble<T>`, `Pila<T>`, `TablaHash<V>`, `Ordenamiento`, `Busqueda` |
-| 1.1 Sobrecarga de operadores y funciones | `Hora` (`+ - < > <= >= == != <<`), `BloqueHorario`, `Docente` (`== < = <<`), constructores sobrecargados, `asignarClase` |
+| 1.1 Sobrecarga de operadores y funciones | `Hora` (`+ - < > <= >= == != <<`), `Fecha` (`++ -- + - == != < <= > >= <<`), `Feriado` (`<<`), `BloqueHorario`, `Docente` (`== < = <<`), constructores sobrecargados, `asignarClase` |
 | 1.1 Memoria dinámica | Nodos con `new/delete`; arreglo dinámico de clases en `Docente` (regla de tres); arreglos del grafo y de los reportes |
 | 1.2 **Recursividad** | `QuickSort`, `binariaRecursiva`, `ListaDoble::contarRecursivo` |
 | 1.3 **Listas** | `ListaDoble<T>`: docentes (se recorren inicio→fin y fin→inicio) e historial de asistencias |
 | 1.4 **Pilas** | `Pila<T>`: reconstruye la ruta de Dijkstra en orden |
-| 2.1 **Ordenamiento** | `QuickSort` (antes de la búsqueda binaria) y `ShellSort` (docentes por apellido) |
-| 2.3 Búsqueda **secuencial**, **binaria** y **hash** | secuencial en la lista, binaria en los reportes por hora, hash para cédulas / aulas / asistencias / lugares. La opción "Buscar docente" compara cuántas comparaciones hace cada una |
+| 2.1 **Ordenamiento** | `QuickSort` (antes de la búsqueda binaria y para ordenar los feriados del año) y `ShellSort` (docentes por apellido) |
+| 2.3 Búsqueda **secuencial**, **binaria** y **hash** | secuencial en la lista (también en la lista de feriados), binaria en los reportes por hora, hash para cédulas / aulas / asistencias / lugares / feriados extra. La opción "Buscar docente" compara cuántas comparaciones hace cada una |
 | 2.5 **Grafos** y **Dijkstra** | `GrafoCampus`: lista de adyacencia con pesos (metros), ruta más corta desde el punto referencial |
 
 ### Búsqueda binaria: "¿quién tiene clase a las 7 de la mañana?"
@@ -41,6 +47,16 @@ Los mensajes de rechazo explican el motivo (por ejemplo: *"llegó tarde, la entr
 Menú **3 → 1**. Se arma un arreglo con todas las clases, se ordena por hora de inicio con QuickSort, y la búsqueda binaria encuentra los **dos límites** del grupo (primera posición con esa hora y la primera posición después). Todo lo que queda entre ellos son los docentes de ese bloque. Cualquier hora dentro del bloque sirve (07:30 → bloque 1).
 
 Menú **3 → 2** hace lo mismo con las **asistencias registradas** (opcionalmente de una fecha) y usa una tabla hash para contar cuántas veces asistió cada docente sin repetirlo.
+
+### Calendario laboral
+
+Menú **5**. Permite:
+- ver los feriados de un año (con el Domingo de Pascua y cuáles se trasladaron y desde qué día),
+- consultar si una fecha es laborable y, si no, cuál es el siguiente día laborable,
+- listar los días laborables entre dos fechas (máximo 366 días; la final no puede ser anterior a la inicial).
+
+Al marcar asistencia en un día no laborable el sistema explica el motivo, por ejemplo:
+*"Hoy es feriado (Batalla de Pichincha): no se puede registrar asistencia. El proximo dia laborable es el martes 2026-05-26."*
 
 ### Grafo del campus
 
@@ -53,10 +69,10 @@ Menú **4**. La primera vez se crea un mapa de ejemplo (ENTRADA, BIBLIOTECA, CAF
 
 ```
 include/
-  modelo/        Hora, BloqueHorario, Docente, Asistencia
+  modelo/        Hora, Fecha, Feriado, BloqueHorario, Docente, Asistencia
   estructuras/   ListaDoble<T>, Pila<T>, TablaHash<V>, GrafoCampus
   algoritmos/    Ordenamiento (QuickSort, ShellSort), Busqueda (binaria)
-  servicios/     Validador, GestorAsistencia (reglas), Persistencia (archivos)
+  servicios/     Validador, GestorAsistencia (reglas), Persistencia (archivos), CalendarioLaboral (feriados)
   interfaz/      MenuPrincipal (consola)
 src/             los .cpp, con la misma organización, y main.cpp
 pruebas/         pruebas automáticas y datos de demostración
@@ -72,19 +88,20 @@ Se crean en la carpeta desde donde se ejecuta el programa y se guardan después 
 | `docentes.txt` | `D;cedula;nombre;apellido` y debajo `C;bloque;materia;aula` por cada clase |
 | `asistencias.txt` | `fecha;cedula;bloque;entrada;salida` (`--:--` si aún no sale) |
 | `campus.txt` | `L;LUGAR`, `P;LUGAR1;LUGAR2;metros`, `R;PUNTO_REFERENCIAL` |
+| `feriados_extra.txt` (opcional, se escribe a mano y solo se lee) | `AAAA-MM-DD;Nombre`, por ejemplo `2026-12-24;Nochebuena` |
 
 ## Compilar y ejecutar
 
 Doble clic en `compilar.bat`, o desde la carpeta del proyecto:
 
 ```
-g++ -std=c++11 -Iinclude src/main.cpp src/interfaz/MenuPrincipal.cpp src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp src/estructuras/GrafoCampus.cpp src/modelo/Hora.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp -o sistema.exe
+g++ -std=c++11 -Iinclude src/main.cpp src/interfaz/MenuPrincipal.cpp src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/estructuras/GrafoCampus.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp -o sistema.exe
 .\sistema.exe
 ```
 
 ### Pruebas automáticas
 
-Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba las estructuras genéricas, el validador, el modelo y el grafo (Dijkstra).
+Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba las estructuras genéricas, el validador, el modelo, el grafo (Dijkstra) y el calendario laboral (Pascua, feriados 2026 y 2027, operadores de `Fecha`, siguiente día laborable).
 
 ### Demostración
 

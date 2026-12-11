@@ -39,8 +39,53 @@ classDiagram
         +esCedula()$
         +esAula()$
         +esFecha()$
+        +esDiaLaborable()$
         +leerCedula()$
         +leerHora()$
+        +leerFecha()$
+        +leerFechaFinal()$
+    }
+
+    class CalendarioLaboral {
+        -TablaHash~string~ feriadosExtra$
+        -trasladar(Fecha) Fecha$
+        +domingoDePascua(int) Fecha$
+        +feriadosDelAnio(int, ListaDoble~Feriado~&) int$
+        +buscarFeriado(Fecha, Feriado&) bool$
+        +esFeriado(Fecha) bool$
+        +nombreFeriado(Fecha) string$
+        +esLaborable(Fecha) bool$
+        +siguienteLaborable(Fecha) Fecha$
+        +cargarFeriadosExtra(string, int&) bool$
+        +agregarFeriadoExtra(Fecha, string) bool$
+        +mostrarFeriadosDelAnio(int)$
+        +mostrarDiasLaborables(Fecha, Fecha)$
+    }
+
+    class Fecha {
+        -int dia
+        -int mes
+        -int anio
+        +Fecha()
+        +Fecha(int, int, int)
+        +Fecha(string)
+        +diaDeLaSemana() int
+        +nombreDia() string
+        +esFinDeSemana() bool
+        +texto() string
+        +operator++() Fecha&
+        +operator--() Fecha&
+        +operator+(int) Fecha
+        +operator-(int) Fecha
+        +operator<(Fecha) bool
+        +operator==(Fecha) bool
+    }
+
+    class Feriado {
+        -string nombre
+        -Fecha fechaOriginal
+        -Fecha fechaDescanso
+        +fueTrasladado() bool
     }
 
     class Docente {
@@ -106,6 +151,15 @@ classDiagram
     GestorAsistencia ..> Ordenamiento
     GestorAsistencia ..> Busqueda
     GestorAsistencia ..> Validador
+    GestorAsistencia ..> CalendarioLaboral
+    MenuPrincipal ..> CalendarioLaboral
+    Validador ..> CalendarioLaboral
+    Validador ..> Fecha
+    CalendarioLaboral *-- TablaHash
+    CalendarioLaboral ..> ListaDoble
+    CalendarioLaboral ..> Ordenamiento
+    CalendarioLaboral ..> Feriado
+    Feriado *-- "2" Fecha
     GrafoCampus *-- TablaHash
     GrafoCampus ..> Pila
     Docente *-- BloqueHorario
@@ -113,4 +167,5 @@ classDiagram
     Asistencia *-- Hora
     ListaDoble o-- Docente
     ListaDoble o-- Asistencia
+    ListaDoble o-- Feriado
 ```

@@ -73,6 +73,7 @@ asistencias.txt
 campus.txt
 profesores.txt
 registros.txt
+feriados_extra.txt
 
 # Ejecutables de las pruebas
 pruebas/bin/

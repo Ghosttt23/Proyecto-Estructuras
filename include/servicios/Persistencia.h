@@ -12,6 +12,7 @@
 //   campus.txt      L;LUGAR          (un lugar del mapa)
 //                   P;LUGAR1;LUGAR2;metros   (un pasillo)
 //                   R;LUGAR          (punto referencial)
+//  (feriados_extra.txt lo lee CalendarioLaboral::cargarFeriadosExtra)
 // ============================================================================
 #ifndef SERVICIOS_PERSISTENCIA_H
 #define SERVICIOS_PERSISTENCIA_H

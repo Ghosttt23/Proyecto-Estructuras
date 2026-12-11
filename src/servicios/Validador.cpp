@@ -3,8 +3,8 @@
 //  Implementacion de todas las validaciones y de la lectura segura del teclado.
 // ============================================================================
 #include "servicios/Validador.h"
+#include "servicios/CalendarioLaboral.h"
 #include <cstdlib>   // exit
-#include <ctime>     // time, localtime
 
 // ---------------------------- Auxiliares ----------------------------
 
@@ -13,17 +13,6 @@ bool Validador::esDigito(char c) { return c >= '0' && c <= '9'; }
 // Los caracteres con tilde o la enie tienen codigo mayor a 127 (por eso el >= 128)
 bool Validador::esLetra(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (unsigned char)c >= 128;
-}
-
-// Bisiesto: divisible para 4, menos los divisibles para 100 que no lo son para 400
-bool Validador::esBisiesto(int anio) {
-    return (anio % 4 == 0 && anio % 100 != 0) || anio % 400 == 0;
-}
-
-int Validador::diasDelMes(int mes, int anio) {
-    if (mes == 2) return esBisiesto(anio) ? 29 : 28;
-    if (mes == 4 || mes == 6 || mes == 9 || mes == 11) return 30;
-    return 31;
 }
 
 string Validador::recortar(string texto) {
@@ -122,19 +111,15 @@ bool Validador::esLugar(string lugar) {
     return true;
 }
 
-// AAAA-MM-DD con anio 2000-2100, mes 1-12 y dia segun el mes. "2026-02-30" no es valida.
+// Nombre de un feriado extra ("Fundacion de Quito"): mismas reglas que una materia
+bool Validador::esNombreFeriado(string nom) { return esMateria(nom); }
+
+// AAAA-MM-DD real (la clase Fecha revisa meses y bisiestos) con anio 2000-2100.
+// "2026-02-30" no es valida.
 bool Validador::esFecha(string fecha) {
-    if (fecha.length() != 10 || fecha.at(4) != '-' || fecha.at(7) != '-') return false;
-    for (int i = 0; i < 10; i++) {
-        if (i == 4 || i == 7) continue;
-        if (!esDigito(fecha.at(i))) return false;
-    }
-    int anio = stoi(fecha.substr(0, 4));
-    int mes  = stoi(fecha.substr(5, 2));
-    int dia  = stoi(fecha.substr(8, 2));
-    if (anio < 2000 || anio > 2100) return false;
-    if (mes < 1 || mes > 12) return false;
-    return dia >= 1 && dia <= diasDelMes(mes, anio);
+    if (!Fecha::esValida(fecha)) return false;
+    int anio = Fecha(fecha).getAnio();
+    return anio >= 2000 && anio <= 2100;
 }
 
 // Como el formato es AAAA-MM-DD, comparar los textos equivale a comparar las fechas
@@ -142,45 +127,24 @@ bool Validador::esFechaNoFutura(string fecha) {
     return esFecha(fecha) && fecha <= fechaHoy();
 }
 
-// Formula de Zeller (enero y febrero cuentan como meses 13 y 14 del anio anterior).
-// Zeller da 0 = sabado ... 6 = viernes; se convierte a 1 = lunes ... 7 = domingo.
+// La clase Fecha calcula el dia con la formula de Zeller. 0 si la fecha es invalida.
 int Validador::diaDeLaSemana(string fecha) {
     if (!esFecha(fecha)) return 0;
-    int anio = stoi(fecha.substr(0, 4));
-    int mes  = stoi(fecha.substr(5, 2));
-    int dia  = stoi(fecha.substr(8, 2));
-    if (mes < 3) { mes += 12; anio -= 1; }
-    int K = anio % 100, J = anio / 100;
-    int h = (dia + 13 * (mes + 1) / 5 + K + K / 4 + J / 4 + 5 * J) % 7;
-    return ((h + 5) % 7) + 1;
+    return Fecha(fecha).diaDeLaSemana();
 }
 
 string Validador::nombreDia(string fecha) {
-    switch (diaDeLaSemana(fecha)) {
-        case 1: return "Lunes";
-        case 2: return "Martes";
-        case 3: return "Miercoles";
-        case 4: return "Jueves";
-        case 5: return "Viernes";
-        case 6: return "Sabado";
-        case 7: return "Domingo";
-        default: return "";   // fecha invalida
-    }
+    if (!esFecha(fecha)) return "";   // fecha invalida
+    return Fecha(fecha).nombreDia();
 }
 
+// Laborable = de lunes a viernes y que no sea feriado nacional ni extra
 bool Validador::esDiaLaborable(string fecha) {
-    int d = diaDeLaSemana(fecha);
-    return d >= 1 && d <= 5;
+    if (!esFecha(fecha)) return false;
+    return CalendarioLaboral::esLaborable(Fecha(fecha));
 }
 
-// tm_year cuenta desde 1900 y tm_mon va de 0 a 11
-string Validador::fechaHoy() {
-    time_t ahora = time(nullptr);
-    tm* t = localtime(&ahora);
-    int mes = t->tm_mon + 1, dia = t->tm_mday;
-    return to_string(t->tm_year + 1900) + "-" + (mes < 10 ? "0" : "") + to_string(mes) +
-           "-" + (dia < 10 ? "0" : "") + to_string(dia);
-}
+string Validador::fechaHoy() { return Fecha::hoy().texto(); }
 
 bool Validador::esHora(string hora) { return Hora::esValida(hora); }
 
@@ -266,6 +230,30 @@ string Validador::leerFechaOpcional(string mensaje) {
         fecha = leerTexto(mensaje);
     }
     return fecha;
+}
+
+Fecha Validador::leerFecha(string mensaje) {
+    string texto = leerTexto(mensaje);
+    while (!esFecha(texto)) {
+        cout << "   [!] Fecha invalida: use AAAA-MM-DD con anio entre 2000 y 2100 (ej. 2026-12-14)." << endl;
+        texto = leerTexto(mensaje);
+    }
+    return Fecha(texto);
+}
+
+// La fecha final no puede ser anterior a la inicial y el rango (contando ambas)
+// no puede tener mas de maxDias dias
+Fecha Validador::leerFechaFinal(string mensaje, Fecha inicial, int maxDias) {
+    Fecha limite = inicial + (maxDias - 1);
+    Fecha fin = leerFecha(mensaje);
+    while (fin < inicial || fin > limite) {
+        if (fin < inicial)
+            cout << "   [!] La fecha final no puede ser anterior a la inicial (" << inicial << ")." << endl;
+        else
+            cout << "   [!] El rango es muy largo: maximo " << maxDias << " dias (hasta " << limite << ")." << endl;
+        fin = leerFecha(mensaje);
+    }
+    return fin;
 }
 
 Hora Validador::leerHora(string mensaje) {

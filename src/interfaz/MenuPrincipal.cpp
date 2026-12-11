@@ -4,6 +4,7 @@
 // ============================================================================
 #include "interfaz/MenuPrincipal.h"
 #include "servicios/Validador.h"
+#include "servicios/CalendarioLaboral.h"
 
 // ============================================================================
 //                               MENU PRINCIPAL
@@ -22,14 +23,16 @@ void MenuPrincipal::iniciar() {
         cout << "  2. Asistencia (entrada / salida)" << endl;
         cout << "  3. Busquedas y reportes" << endl;
         cout << "  4. Mapa del campus y rutas" << endl;
+        cout << "  5. Calendario laboral (feriados)" << endl;
         cout << "  0. Salir" << endl;
-        opcion = Validador::leerEntero("Opcion: ", 0, 4);
+        opcion = Validador::leerEntero("Opcion: ", 0, 5);
 
         switch (opcion) {
             case 1: menuDocentes(); break;
             case 2: menuAsistencia(); break;
             case 3: menuReportes(); break;
             case 4: menuCampus(); break;
+            case 5: menuCalendario(); break;
             case 0: guardar(); cout << "Datos guardados. Hasta luego." << endl; break;
         }
     }
@@ -138,6 +141,26 @@ void MenuPrincipal::menuCampus() {
             case 5: cambiarReferencia(); break;
             case 6: agregarLugar(); break;
             case 7: conectarLugares(); break;
+        }
+        if (op != 0) pausa();
+    }
+}
+
+void MenuPrincipal::menuCalendario() {
+    int op = -1;
+    while (op != 0) {
+        titulo("CALENDARIO LABORAL (ECUADOR)");
+        cout << "  No se registra asistencia los sabados, domingos ni feriados." << endl << endl;
+        cout << "  1. Ver los feriados de un anio" << endl;
+        cout << "  2. Consultar si una fecha es laborable" << endl;
+        cout << "  3. Listar los dias laborables entre dos fechas" << endl;
+        cout << "  0. Volver" << endl;
+        op = Validador::leerEntero("Opcion: ", 0, 3);
+        cout << endl;
+        switch (op) {
+            case 1: CalendarioLaboral::mostrarFeriadosDelAnio(Validador::leerEntero("Anio (2000-2100): ", 2000, 2100)); break;
+            case 2: consultarFecha(); break;
+            case 3: listarDiasLaborables(); break;
         }
         if (op != 0) pausa();
     }
@@ -294,6 +317,36 @@ void MenuPrincipal::cambiarReferencia() {
     bool ok = gestor.cambiarPuntoReferencial(Validador::leerLugar("Nuevo punto referencial: "));
     mostrarResultado(ok);
     if (ok) guardar();
+}
+
+// ============================================================================
+//                           OPCIONES DEL CALENDARIO
+// ============================================================================
+
+void MenuPrincipal::consultarFecha() {
+    cout << "--- Consultar fecha ---" << endl;
+    Fecha f = Validador::leerFecha("Fecha (AAAA-MM-DD): ");
+    Feriado feriado;
+    cout << f.nombreDia() << " " << f << ": ";
+    if (CalendarioLaboral::buscarFeriado(f, feriado)) {
+        cout << "NO es laborable, es feriado (" << feriado.getNombre() << ")." << endl;
+        if (feriado.fueTrasladado())
+            cout << "   Se traslado desde el " << feriado.getFechaOriginal().textoConDia() << "." << endl;
+    } else if (f.esFinDeSemana()) {
+        cout << "NO es laborable, es fin de semana." << endl;
+    } else {
+        cout << "SI es laborable." << endl;
+        return;
+    }
+    cout << "   El siguiente dia laborable es el " << CalendarioLaboral::siguienteLaborable(f).textoConDia() << "." << endl;
+}
+
+void MenuPrincipal::listarDiasLaborables() {
+    cout << "--- Dias laborables entre dos fechas (maximo " << CalendarioLaboral::MAX_DIAS_RANGO << " dias) ---" << endl;
+    Fecha inicio = Validador::leerFecha("Fecha inicial (AAAA-MM-DD): ");
+    Fecha fin = Validador::leerFechaFinal("Fecha final (AAAA-MM-DD): ", inicio, CalendarioLaboral::MAX_DIAS_RANGO);
+    cout << endl;
+    CalendarioLaboral::mostrarDiasLaborables(inicio, fin);
 }
 
 // ============================================================================

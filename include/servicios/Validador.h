@@ -14,13 +14,12 @@
 #define SERVICIOS_VALIDADOR_H
 
 #include "modelo/Hora.h"
+#include "modelo/Fecha.h"
 
 class Validador {
 private:
     static bool esLetra(char c);    // a-z, A-Z o letra con tilde / enie
     static bool esDigito(char c);   // 0-9
-    static bool esBisiesto(int anio);
-    static int diasDelMes(int mes, int anio);
     static string recortar(string texto);   // quita espacios al inicio y al final
 
 public:
@@ -30,9 +29,10 @@ public:
     static bool esMateria(string mat);      // letras, numeros y espacios, 2 a 40, con al menos una letra
     static bool esAula(string aula);        // letras, numeros y '-', 2 a 10, con al menos un numero (A-204)
     static bool esLugar(string lugar);      // nombre de un punto del campus (ENTRADA, A-204), 2 a 15
-    static bool esFecha(string fecha);      // AAAA-MM-DD real (meses y bisiestos)
+    static bool esNombreFeriado(string nom);   // como una materia: letras, numeros y espacios
+    static bool esFecha(string fecha);      // AAAA-MM-DD real (meses y bisiestos), anio 2000-2100
     static bool esFechaNoFutura(string fecha);   // valida y no posterior a hoy
-    static bool esDiaLaborable(string fecha);    // valida y de lunes a viernes
+    static bool esDiaLaborable(string fecha);    // valida, de lunes a viernes y no feriado (CalendarioLaboral)
     static int diaDeLaSemana(string fecha);      // 1 = lunes ... 7 = domingo
     static string nombreDia(string fecha);       // "Lunes", "Martes", ...
     static string fechaHoy();                    // fecha de la computadora (AAAA-MM-DD)
@@ -49,6 +49,8 @@ public:
     static string leerAula(string mensaje);          // la devuelve en MAYUSCULAS
     static string leerLugar(string mensaje);         // la devuelve en MAYUSCULAS
     static string leerFechaOpcional(string mensaje); // Enter = "" (todas las fechas)
+    static Fecha leerFecha(string mensaje);          // obligatoria (puede ser futura)
+    static Fecha leerFechaFinal(string mensaje, Fecha inicial, int maxDias);   // no anterior a la inicial
     static Hora leerHora(string mensaje);
     static Hora leerHoraOActual(string mensaje);     // Enter = hora actual del reloj
     static int leerEntero(string mensaje, int min, int max);

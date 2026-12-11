@@ -6,6 +6,7 @@
 //
 //  Organizado en submenus:
 //   1. Docentes   2. Asistencia   3. Busquedas y reportes   4. Mapa del campus
+//   5. Calendario laboral (feriados de Ecuador)
 // ============================================================================
 #ifndef INTERFAZ_MENU_PRINCIPAL_H
 #define INTERFAZ_MENU_PRINCIPAL_H
@@ -21,6 +22,7 @@ private:
     void menuAsistencia();
     void menuReportes();
     void menuCampus();
+    void menuCalendario();
 
     // ---- Opciones de docentes ----
     void registrarDocente();
@@ -38,6 +40,10 @@ private:
     void rutaEntreLugares();
     void rutaAulaDocente();
     void cambiarReferencia();
+
+    // ---- Opciones del calendario ----
+    void consultarFecha();
+    void listarDiasLaborables();
 
     // ---- Ayudas ----
     void titulo(string texto);
