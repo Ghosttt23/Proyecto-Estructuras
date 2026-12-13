@@ -63,7 +63,7 @@ public:
     ListaDoble& operator=(const ListaDoble&) = delete;
 
     // Agrega al final y devuelve un puntero al dato ya guardado en la lista
-    // (ese puntero no cambia mientras el nodo exista; la tabla hash lo usa).
+    // (ese puntero no cambia mientras el nodo exista; las funciones de hash lo usan).
     T* insertarFinal(const T& d) {
         Nodo* nuevo = new Nodo(d);
         if (primero == nullptr) {

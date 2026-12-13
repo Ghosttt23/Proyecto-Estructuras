@@ -6,6 +6,7 @@
 #include "servicios/Persistencia.h"
 #include "servicios/GestorAsistencia.h"
 #include "servicios/Validador.h"
+#include "algoritmos/Grafo.h"
 #include <fstream>
 
 // ---------------------------- Auxiliares ----------------------------
@@ -57,13 +58,13 @@ bool Persistencia::guardarAsistencias(const ListaDoble<Asistencia>& lista, strin
     return true;
 }
 
-bool Persistencia::guardarCampus(const GrafoCampus& grafo, string referencia, string ruta) {
+bool Persistencia::guardarCampus(const ListaDoble<string>& lugares, const ListaDoble<Camino>& caminos,
+                                 string referencia, string ruta) {
     ofstream archivo(ruta);
     if (!archivo.is_open()) return false;
-    for (int i = 0; i < grafo.getNumLugares(); i++)
-        archivo << "L;" << grafo.getNombre(i) << "\n";
-    grafo.recorrerConexiones([&](const string& a, const string& b, int metros) {
-        archivo << "P;" << a << ";" << b << ";" << metros << "\n";
+    lugares.recorrerAdelante([&](const string& l) { archivo << "L;" << l << "\n"; });
+    caminos.recorrerAdelante([&](const Camino& c) {
+        archivo << "P;" << c.getOrigen() << ";" << c.getDestino() << ";" << c.getMetros() << "\n";
     });
     archivo << "R;" << referencia << "\n";
     return true;
@@ -119,7 +120,6 @@ bool Persistencia::cargarCampus(GestorAsistencia& gestor, string ruta, int& igno
     ifstream archivo(ruta);
     if (!archivo.is_open()) return false;
 
-    GrafoCampus& grafo = gestor.campusEditable();
     string linea;
     string* campos = new string[5];   // arreglo dinamico con los campos de cada linea
     while (getline(archivo, linea)) {
@@ -128,12 +128,12 @@ bool Persistencia::cargarCampus(GestorAsistencia& gestor, string ruta, int& igno
         int n = separar(linea, campos, 4);
         bool ok = false;
         if (n == 2 && *campos == "L") {
-            ok = grafo.agregarLugar(*(campos + 1));
+            ok = gestor.agregarLugar(*(campos + 1));   // valida igual que el menu
         } else if (n == 4 && *campos == "P") {
-            ok = Validador::esEnteroEnRango(*(campos + 3), 1, GrafoCampus::MAX_METROS) &&
-                 grafo.conectar(*(campos + 1), *(campos + 2), stoi(*(campos + 3)));
+            ok = Validador::esEnteroEnRango(*(campos + 3), 1, MAX_METROS) &&
+                 gestor.conectarLugares(*(campos + 1), *(campos + 2), stoi(*(campos + 3)));
         } else if (n == 2 && *campos == "R") {
-            ok = grafo.existeLugar(*(campos + 1));
+            ok = existeLugar(gestor.getLugares(), *(campos + 1));
             if (ok) gestor.fijarReferenciaCargada(*(campos + 1));
         }
         if (!ok) ignoradas++;

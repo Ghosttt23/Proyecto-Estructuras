@@ -19,7 +19,8 @@
 //
 //  FERIADOS EXTRA: los que decreta el gobierno o los locales se leen del
 //  archivo opcional feriados_extra.txt (AAAA-MM-DD;Nombre) y se guardan en
-//  una tabla hash fecha -> nombre.
+//  una lista. Para saber si una fecha es feriado extra se busca con hash
+//  (fecha -> nombre), armando la tabla desde esa lista.
 // ============================================================================
 #ifndef SERVICIOS_CALENDARIO_LABORAL_H
 #define SERVICIOS_CALENDARIO_LABORAL_H
@@ -27,11 +28,12 @@
 #include "modelo/Feriado.h"
 #include "modelo/FechaGenerada.h"
 #include "estructuras/ListaDoble.h"
-#include "estructuras/TablaHash.h"
 
 class CalendarioLaboral {
 private:
-    static TablaHash<string> feriadosExtra;   // "2026-12-24" -> "Nombre del feriado"
+    static ListaDoble<Feriado> feriadosExtra;   // los leidos de feriados_extra.txt
+
+    static string buscarFeriadoExtra(const Fecha& f);   // con hash: nombre o "" si no es extra
 
     static Fecha trasladar(Fecha original);   // aplica la regla de traslado de 2016
 

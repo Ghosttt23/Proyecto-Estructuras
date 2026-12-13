@@ -19,9 +19,9 @@
 
 #include <string>
 #include "estructuras/ListaDoble.h"
-#include "estructuras/GrafoCampus.h"
 #include "modelo/Docente.h"
 #include "modelo/Asistencia.h"
+#include "modelo/Camino.h"
 using namespace std;
 
 class GestorAsistencia;   // declaracion adelantada (se incluye en el .cpp)
@@ -35,7 +35,8 @@ private:
 public:
     static bool guardarDocentes(const ListaDoble<Docente>& lista, string ruta);
     static bool guardarAsistencias(const ListaDoble<Asistencia>& lista, string ruta);
-    static bool guardarCampus(const GrafoCampus& grafo, string referencia, string ruta);
+    static bool guardarCampus(const ListaDoble<string>& lugares, const ListaDoble<Camino>& caminos,
+                              string referencia, string ruta);
 
     // Devuelven false si el archivo no existe (la primera vez)
     static bool cargarDocentes(GestorAsistencia& gestor, string ruta, int& ignoradas);

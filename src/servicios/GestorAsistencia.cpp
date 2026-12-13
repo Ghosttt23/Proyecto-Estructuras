@@ -1,7 +1,7 @@
 // ============================================================================
 //  GestorAsistencia.cpp
-//  Implementacion del gestor: reglas de negocio, reportes con busqueda
-//  binaria + hash, y rutas del campus con Dijkstra.
+//  Implementacion del gestor: reglas de negocio, busquedas con hash y con
+//  arbol, reportes con busqueda binaria, y rutas del campus con Dijkstra.
 // ============================================================================
 #include "servicios/GestorAsistencia.h"
 #include "servicios/Validador.h"
@@ -9,6 +9,9 @@
 #include "servicios/CalendarioLaboral.h"
 #include "algoritmos/Ordenamiento.h"
 #include "algoritmos/Busqueda.h"
+#include "algoritmos/Hash.h"
+#include "algoritmos/Arbol.h"
+#include "algoritmos/Grafo.h"
 #include <iomanip>
 
 const string GestorAsistencia::ARCHIVO_DOCENTES = "docentes.txt";
@@ -22,10 +25,6 @@ GestorAsistencia::GestorAsistencia() {
 }
 
 string GestorAsistencia::getMensaje() const { return mensaje; }
-
-bool OrdenPorApellido::vaAntes(const Docente* const& a, const Docente* const& b) {
-    return Validador::aMayusculas(a->getApellido()) < Validador::aMayusculas(b->getApellido());
-}
 
 string GestorAsistencia::claveAula(int bloque, const string& aula) {
     return to_string(bloque) + "|" + Validador::aMayusculas(aula);
@@ -41,13 +40,11 @@ bool GestorAsistencia::registrarDocente(string ced, string nom, string ape) {
         mensaje = "Datos invalidos: revise la cedula, el nombre y el apellido.";
         return false;
     }
-    if (indiceDocentes.contiene(ced)) {
+    if (existeDocente(ced)) {
         mensaje = "Ya existe un docente con la cedula " + ced + ".";
         return false;
     }
-    // Se guarda en la lista y su direccion en la tabla hash
     Docente* guardado = docentes.insertarFinal(nuevo);
-    indiceDocentes.insertar(ced, guardado);
     mensaje = "Docente " + guardado->nombreCompleto() + " registrado.";
     return true;
 }
@@ -71,7 +68,7 @@ bool GestorAsistencia::validarNuevaClase(Docente* d, int bloque, string materia,
         mensaje = "Aula invalida (ej. A-204).";
         return false;
     }
-    if (exigirMapa && !campus.existeLugar(aula)) {
+    if (exigirMapa && !existeLugar(lugares, aula)) {
         mensaje = "El aula " + aula + " no existe en el mapa del campus. Agreguela primero en el menu del mapa.";
         return false;
     }
@@ -79,12 +76,12 @@ bool GestorAsistencia::validarNuevaClase(Docente* d, int bloque, string materia,
         mensaje = "El docente ya tiene una clase en el bloque " + to_string(bloque) + ".";
         return false;
     }
-    // La tabla hash dice al instante si el aula esta ocupada en ese bloque
-    string* ocupante = aulasOcupadas.buscar(claveAula(bloque, aula));
-    if (ocupante != nullptr) {
-        Docente* otro = buscarDocente(*ocupante);
+    // Con hash se revisa si el aula ya esta ocupada en ese bloque
+    string ocupante = ocupanteDeAula(bloque, aula);
+    if (ocupante != "") {
+        Docente* otro = buscarDocente(ocupante);
         mensaje = "El aula " + aula + " ya esta ocupada en el bloque " + to_string(bloque) +
-                  " por " + (otro ? otro->nombreCompleto() : *ocupante) + ".";
+                  " por " + (otro ? otro->nombreCompleto() : ocupante) + ".";
         return false;
     }
     return true;
@@ -97,7 +94,6 @@ bool GestorAsistencia::asignarClase(string ced, int bloque, string materia, stri
         mensaje = "No se pudo asignar la clase.";
         return false;
     }
-    aulasOcupadas.insertar(claveAula(bloque, aula), ced);
     mensaje = "Clase asignada en el bloque " + to_string(bloque) + ".";
     return true;
 }
@@ -118,8 +114,7 @@ bool GestorAsistencia::retirarClase(string ced, int bloque) {
         mensaje = "Es su unica clase: un docente debe tener al menos una. Si ya no dicta clases, eliminelo.";
         return false;
     }
-    aulasOcupadas.eliminar(claveAula(bloque, clase->getAula()));   // el aula queda libre
-    d->retirarClase(bloque);
+    d->retirarClase(bloque);   // el aula queda libre porque ya no esta en sus clases
     mensaje = "Clase del bloque " + to_string(bloque) + " retirada (su historial de asistencia se conserva).";
     return true;
 }
@@ -130,32 +125,68 @@ bool GestorAsistencia::eliminarDocente(string ced) {
         mensaje = "No existe un docente con esa cedula.";
         return false;
     }
-    // 1) Libera sus aulas
-    for (int i = 0; i < d->getNumClases(); i++) {
-        BloqueHorario c = d->getClase(i);
-        aulasOcupadas.eliminar(claveAula(c.getNumero(), c.getAula()));
-    }
-    // 2) Borra sus asistencias (primero del indice hash y luego de la lista)
-    asistencias.recorrerAdelante([&](const Asistencia& a) {
-        if (a.getCedula() == ced) indiceAsistencias.eliminar(a.clave());
-    });
+    // 1) Borra sus asistencias
     int borradas = asistencias.eliminarSi([&](const Asistencia& a) { return a.getCedula() == ced; });
-    // 3) Lo quita del indice y de la lista (despues de esto el puntero d ya no sirve)
+    // 2) Lo quita de la lista (despues de esto el puntero d ya no sirve).
+    //    Sus aulas quedan libres solas: el hash de aulas se arma desde la lista.
     string nombre = d->nombreCompleto();
-    indiceDocentes.eliminar(ced);
     docentes.eliminarSi([&](const Docente& x) { return x.getCedula() == ced; });
 
     mensaje = "Docente " + nombre + " eliminado junto con " + to_string(borradas) + " asistencias.";
     return true;
 }
 
+// Busqueda con HASH: se arma la tabla cedula -> docente con la lista,
+// se busca la cedula y se libera la tabla
 Docente* GestorAsistencia::buscarDocente(string ced) const {
-    Docente** encontrado = indiceDocentes.buscar(ced);
-    return encontrado == nullptr ? nullptr : *encontrado;
+    int tam = tamanioHash(docentes.getCantidad());
+    string* claves;
+    Docente** valores;
+    crearHash(claves, valores, tam);
+    docentes.recorrerAdelante([&](Docente& d) { insertarHash(claves, valores, tam, d.getCedula(), &d); });
+
+    Docente** encontrado = buscarHash(claves, valores, tam, ced);
+    Docente* d = encontrado == nullptr ? nullptr : *encontrado;
+    liberarHash(claves, valores);
+    return d;
 }
 
 bool GestorAsistencia::existeDocente(string ced) const {
-    return indiceDocentes.contiene(ced);
+    return buscarDocente(ced) != nullptr;
+}
+
+// Hash "bloque|AULA" -> cedula armado con las clases de todos los docentes
+string GestorAsistencia::ocupanteDeAula(int bloque, const string& aula) const {
+    int totalClases = 0;
+    docentes.recorrerAdelante([&](const Docente& d) { totalClases += d.getNumClases(); });
+    int tam = tamanioHash(totalClases);
+    string* claves;
+    string* cedulas;
+    crearHash(claves, cedulas, tam);
+    docentes.recorrerAdelante([&](const Docente& d) {
+        for (int i = 0; i < d.getNumClases(); i++) {
+            BloqueHorario c = d.getClase(i);
+            insertarHash(claves, cedulas, tam, claveAula(c.getNumero(), c.getAula()), d.getCedula());
+        }
+    });
+    string* encontrada = buscarHash(claves, cedulas, tam, claveAula(bloque, aula));
+    string ocupante = encontrada == nullptr ? "" : *encontrada;
+    liberarHash(claves, cedulas);
+    return ocupante;
+}
+
+// Hash "cedula|fecha|bloque" -> asistencia armado con el historial
+Asistencia* GestorAsistencia::buscarAsistencia(const string& clave) const {
+    int tam = tamanioHash(asistencias.getCantidad());
+    string* claves;
+    Asistencia** valores;
+    crearHash(claves, valores, tam);
+    asistencias.recorrerAdelante([&](Asistencia& a) { insertarHash(claves, valores, tam, a.clave(), &a); });
+
+    Asistencia** encontrada = buscarHash(claves, valores, tam, clave);
+    Asistencia* a = encontrada == nullptr ? nullptr : *encontrada;
+    liberarHash(claves, valores);
+    return a;
 }
 
 int GestorAsistencia::totalDocentes() const { return docentes.getCantidad(); }
@@ -183,7 +214,7 @@ void GestorAsistencia::listarPorApellido() const {
     int i = 0;
     docentes.recorrerAdelante([&](const Docente& d) { *(arreglo + i++) = &d; });
 
-    Ordenamiento::shellSort(arreglo, n, [](const Docente* a, const Docente* b) { return *a < *b; });
+    shellSort(arreglo, n, [](const Docente* a, const Docente* b) { return *a < *b; });
 
     cout << "Docentes ordenados por apellido (ShellSort):" << endl;
     for (int k = 0; k < n; k++)
@@ -192,8 +223,9 @@ void GestorAsistencia::listarPorApellido() const {
     delete[] arreglo;
 }
 
-// Pasa los docentes de la lista a un arreglo, arma el arbol con ese arreglo
-// y busca el apellido de forma recursiva (izquierda si es menor, derecha si es mayor)
+// ARBOL: pasa los docentes de la lista a un arreglo, lo ordena por apellido
+// (ShellSort), arma el arbol y busca el apellido de forma recursiva
+// (izquierda si es menor, derecha si es mayor). Al final libera el arbol.
 void GestorAsistencia::buscarPorApellido(string apellido) const {
     int n = docentes.getCantidad();
     if (n == 0) {
@@ -203,28 +235,49 @@ void GestorAsistencia::buscarPorApellido(string apellido) const {
     const Docente** arreglo = new const Docente*[n];
     int i = 0;
     docentes.recorrerAdelante([&](const Docente& d) { *(arreglo + i++) = &d; });
-
-    ArbolBinario<const Docente*, OrdenPorApellido> arbol;
-    arbol.construir(arreglo, n);
+    shellSort(arreglo, n, [](const Docente* a, const Docente* b) {
+        return Validador::aMayusculas(a->getApellido()) < Validador::aMayusculas(b->getApellido());
+    });
+    NodoArbol<const Docente*>* raiz = construirArbol(arreglo, 0, n - 1);
     delete[] arreglo;   // el arbol ya tiene sus propios nodos
 
     string buscado = Validador::aMayusculas(apellido);
-    const Docente** encontrado = arbol.buscar([&](const Docente* const& d) {
+    NodoArbol<const Docente*>* encontrado = buscarEnArbol(raiz, [&](const Docente* d) {
         string ape = Validador::aMayusculas(d->getApellido());
         if (buscado < ape) return -1;
         if (buscado > ape) return 1;
         return 0;
     });
     if (encontrado == nullptr) cout << "[X] No hay un docente con el apellido " << apellido << "." << endl;
-    else cout << **encontrado << endl;
+    else cout << *encontrado->dato << endl;
+    liberarArbol(raiz);
 }
 
+// Arma las dos tablas hash desde la lista y muestra en que casilla quedo cada clave
 void GestorAsistencia::mostrarTablaHash() const {
     cout << "Tabla hash de docentes (cedula -> docente):" << endl;
-    if (indiceDocentes.getCantidad() == 0) cout << "   (vacia)" << endl;
-    indiceDocentes.mostrarDistribucion();
+    int tam = tamanioHash(docentes.getCantidad());
+    string* claves;
+    const Docente** valores;
+    crearHash(claves, valores, tam);
+    docentes.recorrerAdelante([&](const Docente& d) { insertarHash(claves, valores, tam, d.getCedula(), &d); });
+    mostrarHash(claves, tam);
+    liberarHash(claves, valores);
+
     cout << endl << "Tabla hash de aulas ocupadas (bloque|aula -> cedula):" << endl;
-    aulasOcupadas.mostrarDistribucion();
+    int totalClases = 0;
+    docentes.recorrerAdelante([&](const Docente& d) { totalClases += d.getNumClases(); });
+    tam = tamanioHash(totalClases);
+    string* cedulas;
+    crearHash(claves, cedulas, tam);
+    docentes.recorrerAdelante([&](const Docente& d) {
+        for (int i = 0; i < d.getNumClases(); i++) {
+            BloqueHorario c = d.getClase(i);
+            insertarHash(claves, cedulas, tam, claveAula(c.getNumero(), c.getAula()), d.getCedula());
+        }
+    });
+    mostrarHash(claves, tam);
+    liberarHash(claves, cedulas);
 }
 
 // ============================================================================
@@ -269,14 +322,13 @@ bool GestorAsistencia::marcarEntrada(string ced, Hora h) {
             mensaje = "Entrada rechazada: no tiene ninguna clase que inicie a esa hora.";
         return false;
     }
-    string clave = Asistencia::generarClave(ced, hoy, bloque);
-    if (indiceAsistencias.contiene(clave)) {
+    if (buscarAsistencia(Asistencia::generarClave(ced, hoy, bloque)) != nullptr) {
         mensaje = "Ya se registro la entrada del bloque " + to_string(bloque) + " hoy.";
         return false;
     }
     Asistencia nueva(ced, hoy, bloque);
     nueva.marcarEntrada(h);
-    indiceAsistencias.insertar(clave, asistencias.insertarFinal(nueva));
+    asistencias.insertarFinal(nueva);
     mensaje = "Entrada registrada: " + d->nombreCompleto() + ", bloque " + to_string(bloque) + " a las " + h.texto() + ".";
     return true;
 }
@@ -304,9 +356,8 @@ bool GestorAsistencia::marcarSalida(string ced, Hora h) {
             mensaje = "Salida rechazada: no tiene ninguna clase que termine a esa hora.";
         return false;
     }
-    // La tabla hash encuentra la entrada de hoy en ese bloque sin recorrer el historial
-    Asistencia** encontrada = indiceAsistencias.buscar(Asistencia::generarClave(ced, hoy, bloque));
-    Asistencia* a = (encontrada == nullptr) ? nullptr : *encontrada;
+    // Con hash se busca la entrada de hoy en ese bloque
+    Asistencia* a = buscarAsistencia(Asistencia::generarClave(ced, hoy, bloque));
     if (a == nullptr || !a->tieneEntrada()) {
         mensaje = "Salida rechazada: no marco la entrada del bloque " + to_string(bloque) + " hoy.";
         return false;
@@ -395,7 +446,7 @@ void GestorAsistencia::reporteHorarioPorHora(Hora h) {
     });
 
     // Ordena por hora de inicio y, a igual hora, por apellido
-    Ordenamiento::quickSort(filas, total, [](const FilaHorario& a, const FilaHorario& b) {
+    quickSort(filas, total, [](const FilaHorario& a, const FilaHorario& b) {
         if (a.inicio != b.inicio) return a.inicio < b.inicio;
         return *a.docente < *b.docente;
     });
@@ -406,14 +457,14 @@ void GestorAsistencia::reporteHorarioPorHora(Hora h) {
     cout << "Hora consultada " << h << " -> " << BloqueHorario(bloque) << endl;
 
     // Primero la version recursiva dice si hay al menos uno...
-    if (Busqueda::binariaRecursiva(filas, 0, total - 1, clave, obtenerClave) == -1) {
+    if (binariaRecursiva(filas, 0, total - 1, clave, obtenerClave) == -1) {
         cout << "Ningun docente tiene clase en ese bloque." << endl;
         delete[] filas;
         return;
     }
     // ...y luego se buscan los limites del grupo completo
-    int desde = Busqueda::primeraPosicion(filas, total, clave, obtenerClave);
-    int hasta = Busqueda::posicionDespues(filas, total, clave, obtenerClave);
+    int desde = primeraPosicion(filas, total, clave, obtenerClave);
+    int hasta = posicionDespues(filas, total, clave, obtenerClave);
 
     cout << "Docentes con clase en ese bloque:" << endl;
     for (int i = desde; i < hasta; i++)
@@ -425,8 +476,8 @@ void GestorAsistencia::reporteHorarioPorHora(Hora h) {
 }
 
 // "Que docentes ASISTIERON a clases a las 07:00?" segun las asistencias registradas.
-// Igual que el anterior (QuickSort + binaria) y ademas una tabla hash cuenta
-// cuantas veces asistio cada docente, para mostrar a cada uno una sola vez.
+// Igual que el anterior (QuickSort + binaria) y ademas un hash cedula -> veces
+// cuenta cuantas veces asistio cada docente, para mostrar a cada uno una sola vez.
 void GestorAsistencia::reporteAsistenciaPorHora(Hora h, string fecha) {
     int bloque = BloqueHorario::bloqueQueContiene(h);
     if (bloque == 0) {
@@ -446,28 +497,31 @@ void GestorAsistencia::reporteAsistenciaPorHora(Hora h, string fecha) {
         (filas + k)->asistencia = &a;
         k++;
     });
-    Ordenamiento::quickSort(filas, total, [](const FilaAsistencia& a, const FilaAsistencia& b) {
+    quickSort(filas, total, [](const FilaAsistencia& a, const FilaAsistencia& b) {
         if (a.inicio != b.inicio) return a.inicio < b.inicio;
         return a.asistencia->getFecha() < b.asistencia->getFecha();
     });
 
     int clave = BloqueHorario::inicioDe(bloque).enMinutos();
     auto obtenerClave = [](const FilaAsistencia& f) { return f.inicio; };
-    int desde = Busqueda::primeraPosicion(filas, total, clave, obtenerClave);
-    int hasta = Busqueda::posicionDespues(filas, total, clave, obtenerClave);
+    int desde = primeraPosicion(filas, total, clave, obtenerClave);
+    int hasta = posicionDespues(filas, total, clave, obtenerClave);
 
     cout << "Hora consultada " << h << " -> " << BloqueHorario(bloque)
          << (fecha == "" ? " | todas las fechas" : " | fecha " + fecha) << endl;
 
-    TablaHash<int> vecesPorDocente;            // cedula -> numero de asistencias
+    int tam = tamanioHash(hasta - desde);
+    string* claves;
+    int* vecesPorDocente;                            // cedula -> numero de asistencias
+    crearHash(claves, vecesPorDocente, tam);
     string* orden = new string[hasta - desde + 1];   // cedulas en el orden en que aparecen
     int distintos = 0;
     for (int i = desde; i < hasta; i++) {
         const Asistencia* a = (filas + i)->asistencia;
         if (fecha != "" && a->getFecha() != fecha) continue;
-        int* veces = vecesPorDocente.buscar(a->getCedula());
+        int* veces = buscarHash(claves, vecesPorDocente, tam, a->getCedula());
         if (veces == nullptr) {
-            vecesPorDocente.insertar(a->getCedula(), 1);
+            insertarHash(claves, vecesPorDocente, tam, a->getCedula(), 1);
             *(orden + distintos++) = a->getCedula();
         } else {
             (*veces)++;
@@ -482,13 +536,14 @@ void GestorAsistencia::reporteAsistenciaPorHora(Hora h, string fecha) {
     if (fecha == "") {
         for (int i = 0; i < distintos; i++) {
             Docente* d = buscarDocente(*(orden + i));
-            int veces = *vecesPorDocente.buscar(*(orden + i));
+            int veces = *buscarHash(claves, vecesPorDocente, tam, *(orden + i));
             cout << "   " << left << setw(28) << (d ? d->nombreCompleto() : *(orden + i)) << right
                  << *(orden + i) << " | asistio " << veces << (veces == 1 ? " vez" : " veces") << endl;
         }
     }
     if (distintos == 0) cout << "Ningun docente registro asistencia en ese bloque." << endl;
     else cout << "Docentes distintos: " << distintos << endl;
+    liberarHash(claves, vecesPorDocente);
     delete[] orden;
     delete[] filas;
 }
@@ -497,13 +552,13 @@ void GestorAsistencia::reporteAsistenciaPorHora(Hora h, string fecha) {
 //                            MAPA DEL CAMPUS (GRAFO)
 // ============================================================================
 
-const GrafoCampus& GestorAsistencia::getCampus() const { return campus; }
-GrafoCampus& GestorAsistencia::campusEditable() { return campus; }
+const ListaDoble<string>& GestorAsistencia::getLugares() const { return lugares; }
+const ListaDoble<Camino>& GestorAsistencia::getCaminos() const { return caminos; }
 string GestorAsistencia::getPuntoReferencial() const { return puntoReferencial; }
 
 bool GestorAsistencia::cambiarPuntoReferencial(string lugar) {
     lugar = Validador::aMayusculas(lugar);
-    if (!campus.existeLugar(lugar)) {
+    if (!existeLugar(lugares, lugar)) {
         mensaje = "El lugar " + lugar + " no existe en el mapa.";
         return false;
     }
@@ -518,11 +573,11 @@ bool GestorAsistencia::agregarLugar(string nombre) {
         mensaje = "Nombre de lugar invalido.";
         return false;
     }
-    if (campus.existeLugar(nombre)) {
+    if (existeLugar(lugares, nombre)) {
         mensaje = "El lugar " + nombre + " ya existe.";
         return false;
     }
-    campus.agregarLugar(nombre);
+    lugares.insertarFinal(nombre);
     mensaje = "Lugar " + nombre + " agregado. Conectelo con algun pasillo para poder llegar a el.";
     return true;
 }
@@ -530,7 +585,7 @@ bool GestorAsistencia::agregarLugar(string nombre) {
 bool GestorAsistencia::conectarLugares(string a, string b, int metros) {
     a = Validador::aMayusculas(a);
     b = Validador::aMayusculas(b);
-    if (!campus.existeLugar(a) || !campus.existeLugar(b)) {
+    if (!existeLugar(lugares, a) || !existeLugar(lugares, b)) {
         mensaje = "Los dos lugares deben existir en el mapa.";
         return false;
     }
@@ -538,15 +593,15 @@ bool GestorAsistencia::conectarLugares(string a, string b, int metros) {
         mensaje = "No se puede conectar un lugar consigo mismo.";
         return false;
     }
-    if (metros < 1 || metros > GrafoCampus::MAX_METROS) {
-        mensaje = "La distancia debe estar entre 1 y " + to_string(GrafoCampus::MAX_METROS) + " metros.";
+    if (metros < 1 || metros > MAX_METROS) {
+        mensaje = "La distancia debe estar entre 1 y " + to_string(MAX_METROS) + " metros.";
         return false;
     }
-    if (campus.estanConectados(a, b)) {
+    if (estanConectados(caminos, a, b)) {
         mensaje = a + " y " + b + " ya estan conectados.";
         return false;
     }
-    campus.conectar(a, b, metros);
+    caminos.insertarFinal(Camino(a, b, metros));
     mensaje = "Pasillo " + a + " <-> " + b + " (" + to_string(metros) + " m) agregado.";
     return true;
 }
@@ -554,7 +609,7 @@ bool GestorAsistencia::conectarLugares(string a, string b, int metros) {
 // Muestra la ruta en orden sacando los lugares de la pila
 void GestorAsistencia::imprimirRuta(const string& origen, const string& destino) {
     Pila<string> camino;
-    int metros = campus.rutaMasCorta(origen, destino, camino);
+    int metros = rutaMasCorta(lugares, caminos, origen, destino, camino);
     if (metros < 0) {
         mensaje = "No hay ningun camino entre " + origen + " y " + destino + ".";
         cout << mensaje << endl;
@@ -575,7 +630,7 @@ void GestorAsistencia::imprimirRuta(const string& origen, const string& destino)
 bool GestorAsistencia::mostrarRuta(string origen, string destino) {
     origen = Validador::aMayusculas(origen);
     destino = Validador::aMayusculas(destino);
-    if (!campus.existeLugar(origen) || !campus.existeLugar(destino)) {
+    if (!existeLugar(lugares, origen) || !existeLugar(lugares, destino)) {
         mensaje = "Los dos lugares deben existir en el mapa.";
         return false;
     }
@@ -587,21 +642,25 @@ bool GestorAsistencia::mostrarRuta(string origen, string destino) {
     return true;
 }
 
+void GestorAsistencia::mostrarMapa() const {
+    mostrarMapaCampus(lugares, caminos);
+}
+
 bool GestorAsistencia::mostrarDistanciasDesdeReferencia() {
-    if (!campus.existeLugar(puntoReferencial)) {
+    if (!existeLugar(lugares, puntoReferencial)) {
         mensaje = "El punto referencial no existe en el mapa.";
         return false;
     }
-    campus.mostrarDistanciasDesde(puntoReferencial);
+    mostrarDistancias(lugares, caminos, puntoReferencial);
     return true;
 }
 
 bool GestorAsistencia::mostrarArbolDeRutas() {
-    if (!campus.existeLugar(puntoReferencial)) {
+    if (!existeLugar(lugares, puntoReferencial)) {
         mensaje = "El punto referencial no existe en el mapa.";
         return false;
     }
-    campus.mostrarArbolDeRutas(puntoReferencial);
+    dibujarArbolDeRutas(lugares, caminos, puntoReferencial);
     return true;
 }
 
@@ -617,7 +676,7 @@ bool GestorAsistencia::rutaAlAulaDeDocente(string ced, int bloque) {
         mensaje = "El docente no tiene clase en el bloque " + to_string(bloque) + ".";
         return false;
     }
-    if (!campus.existeLugar(clase->getAula())) {
+    if (!existeLugar(lugares, clase->getAula())) {
         mensaje = "El aula " + clase->getAula() + " no esta en el mapa del campus.";
         return false;
     }
@@ -650,9 +709,7 @@ bool GestorAsistencia::restaurarDocente(string ced, string nom, string ape) {
 bool GestorAsistencia::restaurarClase(string ced, int bloque, string materia, string aula) {
     Docente* d = buscarDocente(ced);
     if (!validarNuevaClase(d, bloque, materia, aula, false)) return false;
-    if (!d->asignarClase(bloque, materia, aula)) return false;
-    aulasOcupadas.insertar(claveAula(bloque, aula), ced);
-    return true;
+    return d->asignarClase(bloque, materia, aula);
 }
 
 // Las asistencias de dias no laborables (fin de semana o feriado) se rechazan
@@ -667,20 +724,19 @@ bool GestorAsistencia::restaurarAsistencia(string fecha, string ced, int bloque,
     bool conSalida = salida != "--:--";
     if (conSalida && (!Hora::esValida(salida) || !reglas.permiteSalida(Hora(salida)))) return false;
 
-    string clave = Asistencia::generarClave(ced, fecha, bloque);
-    if (indiceAsistencias.contiene(clave)) return false;   // linea repetida
+    if (buscarAsistencia(Asistencia::generarClave(ced, fecha, bloque)) != nullptr) return false;   // linea repetida
 
     Asistencia a(ced, fecha, bloque);
     a.marcarEntrada(Hora(entrada));
     if (conSalida) a.marcarSalida(Hora(salida));
-    indiceAsistencias.insertar(clave, asistencias.insertarFinal(a));
+    asistencias.insertarFinal(a);
     return true;
 }
 
 bool GestorAsistencia::guardarTodo() {
     bool ok = Persistencia::guardarDocentes(docentes, ARCHIVO_DOCENTES) &&
               Persistencia::guardarAsistencias(asistencias, ARCHIVO_ASISTENCIAS) &&
-              Persistencia::guardarCampus(campus, puntoReferencial, ARCHIVO_CAMPUS);
+              Persistencia::guardarCampus(lugares, caminos, puntoReferencial, ARCHIVO_CAMPUS);
     if (!ok) mensaje = "No se pudieron guardar los datos en los archivos.";
     return ok;
 }
@@ -689,12 +745,12 @@ bool GestorAsistencia::guardarTodo() {
 // final las asistencias (necesitan que el docente exista y que el dia sea laborable)
 void GestorAsistencia::cargarTodo() {
     int ignoradas = 0;
-    if (!Persistencia::cargarCampus(*this, ARCHIVO_CAMPUS, ignoradas) || campus.getNumLugares() == 0) {
-        campus.cargarPorDefecto();
+    if (!Persistencia::cargarCampus(*this, ARCHIVO_CAMPUS, ignoradas) || lugares.getCantidad() == 0) {
+        cargarMapaPorDefecto(lugares, caminos);
         puntoReferencial = "ENTRADA";
-        Persistencia::guardarCampus(campus, puntoReferencial, ARCHIVO_CAMPUS);
+        Persistencia::guardarCampus(lugares, caminos, puntoReferencial, ARCHIVO_CAMPUS);
     }
-    if (!campus.existeLugar(puntoReferencial)) puntoReferencial = campus.getNombre(0);
+    if (!existeLugar(lugares, puntoReferencial)) puntoReferencial = primerLugar(lugares);
 
     Persistencia::cargarDocentes(*this, ARCHIVO_DOCENTES, ignoradas);
     CalendarioLaboral::cargarFeriadosExtra(ARCHIVO_FERIADOS_EXTRA, ignoradas);
@@ -702,7 +758,7 @@ void GestorAsistencia::cargarTodo() {
 
     mensaje = "Datos cargados: " + to_string(docentes.getCantidad()) + " docentes, " +
               to_string(asistencias.getCantidad()) + " asistencias, " +
-              to_string(campus.getNumLugares()) + " lugares en el mapa";
+              to_string(lugares.getCantidad()) + " lugares en el mapa";
     int extra = CalendarioLaboral::totalFeriadosExtra();
     if (extra > 0) mensaje += ", " + to_string(extra) + " feriados extra";
     mensaje += ".";

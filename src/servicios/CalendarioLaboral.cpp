@@ -6,11 +6,12 @@
 #include "servicios/CalendarioLaboral.h"
 #include "servicios/Validador.h"
 #include "algoritmos/Ordenamiento.h"
+#include "algoritmos/Hash.h"
 #include <fstream>
 #include <iomanip>   // setw para alinear la lista
 
-// La tabla hash static se crea una sola vez para todo el programa
-TablaHash<string> CalendarioLaboral::feriadosExtra;
+// La lista static de feriados extra se crea una sola vez para todo el programa
+ListaDoble<Feriado> CalendarioLaboral::feriadosExtra;
 
 // ============================================================================
 //                         CALCULO DE LOS FERIADOS
@@ -91,12 +92,11 @@ int CalendarioLaboral::feriadosDelAnio(int anio, ListaDoble<Feriado>& lista) {
     *(arreglo + n++) = Feriado("Independencia de Cuenca", Fecha(3, 11, anio), descansoDifuntos + 1);
 
     // ---- Extra (del archivo) que caen en ese anio ----
-    feriadosExtra.recorrer([&](const string& fecha, const string& nombre) {
-        Fecha f(fecha);
-        if (f.getAnio() == anio) *(arreglo + n++) = Feriado(nombre, f);
+    feriadosExtra.recorrerAdelante([&](const Feriado& extra) {
+        if (extra.getFechaDescanso().getAnio() == anio) *(arreglo + n++) = extra;
     });
 
-    Ordenamiento::quickSort(arreglo, n, [](const Feriado& a, const Feriado& b) {
+    quickSort(arreglo, n, [](const Feriado& a, const Feriado& b) {
         return a.getFechaDescanso() < b.getFechaDescanso();
     });
     for (int i = 0; i < n; i++) lista.insertarFinal(*(arreglo + i));
@@ -108,12 +108,27 @@ int CalendarioLaboral::feriadosDelAnio(int anio, ListaDoble<Feriado>& lista) {
 //                                CONSULTAS
 // ============================================================================
 
-// Primero mira la tabla hash de los extra (O(1)); si no esta, calcula los
-// feriados de ese anio y los recorre con busqueda secuencial en la lista.
+// Arma un hash fecha -> nombre con la lista de feriados extra y busca la fecha
+string CalendarioLaboral::buscarFeriadoExtra(const Fecha& f) {
+    int tam = tamanioHash(feriadosExtra.getCantidad());
+    string* claves;
+    string* nombres;
+    crearHash(claves, nombres, tam);
+    feriadosExtra.recorrerAdelante([&](const Feriado& x) {
+        insertarHash(claves, nombres, tam, x.getFechaDescanso().texto(), x.getNombre());
+    });
+    string* encontrado = buscarHash(claves, nombres, tam, f.texto());
+    string nombre = encontrado == nullptr ? "" : *encontrado;
+    liberarHash(claves, nombres);
+    return nombre;
+}
+
+// Primero busca en los extra (con hash); si no esta, calcula los feriados
+// de ese anio y los recorre con busqueda secuencial en la lista.
 bool CalendarioLaboral::buscarFeriado(const Fecha& f, Feriado& encontrado) {
-    string* extra = feriadosExtra.buscar(f.texto());
-    if (extra != nullptr) {
-        encontrado = Feriado(*extra, f);
+    string extra = buscarFeriadoExtra(f);
+    if (extra != "") {
+        encontrado = Feriado(extra, f);
         return true;
     }
     ListaDoble<Feriado> lista;
@@ -217,7 +232,7 @@ int CalendarioLaboral::generarFechasDiaFijo(Fecha inicio, Fecha fin, ListaDoble<
 bool CalendarioLaboral::agregarFeriadoExtra(Fecha f, string nombre) {
     if (!Validador::esNombreFeriado(nombre)) return false;
     if (esFeriado(f)) return false;
-    feriadosExtra.insertar(f.texto(), nombre);
+    feriadosExtra.insertarFinal(Feriado(nombre, f));
     return true;
 }
 
@@ -284,7 +299,7 @@ void CalendarioLaboral::mostrarDiasLaborables(Fecha inicio, Fecha fin) {
          << " | feriados entre semana: " << feriados << endl;
 }
 
-// Muestra la tabla de fechas generadas y, con una tabla hash "AAAA-MM" -> cantidad,
+// Muestra la tabla de fechas generadas y, con un hash "AAAA-MM" -> cantidad,
 // cuenta cuantas fechas reales cayeron en cada mes para avisar los meses con 0 o 2.
 void CalendarioLaboral::mostrarFechasDiaFijo(Fecha inicio, Fecha fin) {
     ListaDoble<FechaGenerada> lista;
@@ -293,15 +308,18 @@ void CalendarioLaboral::mostrarFechasDiaFijo(Fecha inicio, Fecha fin) {
          << " (si no es laborable se corre hacia adelante):" << endl;
     cout << "   #   Programada    Fecha real             Corrido y motivo" << endl;
 
-    TablaHash<int> fechasPorMes;
+    int tam = tamanioHash(total);
+    string* claves;
+    int* fechasPorMes;
+    crearHash(claves, fechasPorMes, tam);
     Fecha ultima = inicio;
     int corridas = 0;
     lista.recorrerAdelante([&](const FechaGenerada& g) {
         cout << g << endl;
         Fecha real = g.getFechaReal();
         string clave = real.texto().substr(0, 7);   // "2027-03"
-        int* cantidad = fechasPorMes.buscar(clave);
-        if (cantidad == nullptr) fechasPorMes.insertar(clave, 1);
+        int* cantidad = buscarHash(claves, fechasPorMes, tam, clave);
+        if (cantidad == nullptr) insertarHash(claves, fechasPorMes, tam, clave, 1);
         else (*cantidad)++;
         if (real > ultima) ultima = real;
         if (g.fueCorrida()) corridas++;
@@ -316,7 +334,7 @@ void CalendarioLaboral::mostrarFechasDiaFijo(Fecha inicio, Fecha fin) {
     cout << endl << "Meses con 0 o con 2 fechas:" << endl;
     while (anio < hasta.getAnio() || (anio == hasta.getAnio() && mes <= hasta.getMes())) {
         string clave = to_string(anio) + "-" + (mes < 10 ? "0" : "") + to_string(mes);
-        int* cantidad = fechasPorMes.buscar(clave);
+        int* cantidad = buscarHash(claves, fechasPorMes, tam, clave);
         int c = cantidad == nullptr ? 0 : *cantidad;
         if (c != 1) {
             cout << "   " << Fecha::nombreMes(mes) << " " << anio << ": " << c
@@ -329,6 +347,7 @@ void CalendarioLaboral::mostrarFechasDiaFijo(Fecha inicio, Fecha fin) {
             anio++;
         }
     }
+    liberarHash(claves, fechasPorMes);
     if (especiales == 0) cout << "   (ninguno: todos los meses tienen una fecha)" << endl;
     if (ultima > fin)
         cout << "Nota: la ultima fecha real (" << ultima << ") cae despues de la fecha final porque se corrio hacia adelante." << endl;

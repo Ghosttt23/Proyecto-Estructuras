@@ -12,7 +12,7 @@ set CAL=src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/mode
 g++ -std=c++11 -Iinclude pruebas/pruebaEstructuras.cpp -o pruebas/bin/pruebaEstructuras.exe || goto error
 g++ -std=c++11 -Iinclude pruebas/pruebaValidador.cpp %CAL% -o pruebas/bin/pruebaValidador.exe || goto error
 g++ -std=c++11 -Iinclude pruebas/pruebaModelo.cpp src/modelo/Hora.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp %CAL% -o pruebas/bin/pruebaModelo.exe || goto error
-g++ -std=c++11 -Iinclude pruebas/pruebaGrafo.cpp src/estructuras/GrafoCampus.cpp %CAL% -o pruebas/bin/pruebaGrafo.exe || goto error
+g++ -std=c++11 -Iinclude pruebas/pruebaGrafo.cpp src/algoritmos/Grafo.cpp src/modelo/Camino.cpp %CAL% -o pruebas/bin/pruebaGrafo.exe || goto error
 g++ -std=c++11 -Iinclude pruebas/pruebaCalendario.cpp %CAL% -o pruebas/bin/pruebaCalendario.exe || goto error
 
 pruebas\bin\pruebaEstructuras.exe

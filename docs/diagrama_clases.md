@@ -3,6 +3,7 @@
 Se puede ver directamente en GitHub o en VS Code (extensión de Mermaid).
 
 **Notación:** `-` privado, `+` público, `$` estático (de clase), `~T~` plantilla con el tipo `T`.
+Las cajas con `<<funciones>>` (Hash, Arbol, Grafo, Ordenamiento, Busqueda) **no son clases**: son archivos de funciones sueltas en `include/algoritmos/`, como pidió el ingeniero. Se dibujan para mostrar quién las usa.
 Los destructores, los constructores copia bloqueados (`= delete`) y los getters/setters obvios se nombran en la tabla de abajo para no recargar el dibujo.
 
 ```mermaid
@@ -40,11 +41,9 @@ classDiagram
     %% ============================ SERVICIOS ============================
     class GestorAsistencia {
         -ListaDoble~Docente~ docentes
-        -TablaHash~Docente*~ indiceDocentes
-        -TablaHash~string~ aulasOcupadas
         -ListaDoble~Asistencia~ asistencias
-        -TablaHash~Asistencia*~ indiceAsistencias
-        -GrafoCampus campus
+        -ListaDoble~string~ lugares
+        -ListaDoble~Camino~ caminos
         -string puntoReferencial
         -string mensaje
         +string ARCHIVO_DOCENTES$
@@ -56,6 +55,7 @@ classDiagram
         +retirarClase(string ced, int bloque) bool
         +eliminarDocente(string ced) bool
         +buscarDocente(string ced) Docente#42;
+        +existeDocente(string ced) bool
         +listarDocentes(bool alReves) void
         +listarPorApellido() void
         +buscarPorApellido(string apellido) void
@@ -66,6 +66,7 @@ classDiagram
         +mostrarHistorialDe(string ced) void
         +reporteHorarioPorHora(Hora h) void
         +reporteAsistenciaPorHora(Hora h, string fecha) void
+        +mostrarMapa() void
         +cambiarPuntoReferencial(string lugar) bool
         +agregarLugar(string nombre) bool
         +conectarLugares(string a, string b, int metros) bool
@@ -80,13 +81,10 @@ classDiagram
         +cargarTodo() void
         -validarNuevaClase(Docente* d, int bloque, string materia, string aula, bool exigirMapa) bool
         -hoyEsLaborable(string hoy) bool
+        -ocupanteDeAula(int bloque, string aula) string
+        -buscarAsistencia(string clave) Asistencia#42;
         -imprimirRuta(string origen, string destino) void
         -claveAula(int bloque, string aula) string$
-    }
-
-    class OrdenPorApellido {
-        <<comparador>>
-        +vaAntes(Docente* a, Docente* b) bool$
     }
 
     class Validador {
@@ -129,7 +127,7 @@ classDiagram
         <<static>>
         +guardarDocentes(ListaDoble~Docente~ lista, string ruta) bool$
         +guardarAsistencias(ListaDoble~Asistencia~ lista, string ruta) bool$
-        +guardarCampus(GrafoCampus grafo, string referencia, string ruta) bool$
+        +guardarCampus(ListaDoble~string~ lugares, ListaDoble~Camino~ caminos, string referencia, string ruta) bool$
         +cargarDocentes(GestorAsistencia gestor, string ruta, int& ignoradas) bool$
         +cargarAsistencias(GestorAsistencia gestor, string ruta, int& ignoradas) bool$
         +cargarCampus(GestorAsistencia gestor, string ruta, int& ignoradas) bool$
@@ -139,7 +137,7 @@ classDiagram
 
     class CalendarioLaboral {
         <<static>>
-        -TablaHash~string~ feriadosExtra$
+        -ListaDoble~Feriado~ feriadosExtra$
         +int FERIADOS_NACIONALES = 11$
         +int MAX_DIAS_RANGO = 366$
         +int MAX_ANIOS_DIA_FIJO = 10$
@@ -160,6 +158,7 @@ classDiagram
         +mostrarDiasLaborables(Fecha inicio, Fecha fin) void$
         +mostrarFechasDiaFijo(Fecha inicio, Fecha fin) void$
         -trasladar(Fecha original) Fecha$
+        -buscarFeriadoExtra(Fecha f) string$
     }
 
     %% ============================ MODELO ============================
@@ -304,6 +303,15 @@ classDiagram
         +operator<<(ostream os, Feriado f) ostream&
     }
 
+    class Camino {
+        -string origen
+        -string destino
+        -int metros
+        +Camino()
+        +Camino(string origen, string destino, int metros)
+        +une(string a, string b) bool
+    }
+
     class FechaGenerada {
         -int numero
         -int diaFijo
@@ -348,92 +356,73 @@ classDiagram
         +getCantidad() int
     }
 
-    class TablaHash~V~ {
-        -Nodo** casillas
-        -int capacidad
-        -int cantidad
-        +TablaHash(int capacidadInicial)
-        +insertar(string clave, V valor) bool
-        +buscar(string clave) V#42;
-        +contiene(string clave) bool
-        +eliminar(string clave) bool
-        +vaciar() void
-        +recorrer(Accion accion) void
-        +mostrarDistribucion() void
-        +factorCarga() double
-        -funcionHash(string clave, int cap) int
-        -buscarNodo(string clave) Nodo#42;
-        -agrandar() void
+    class NodoArbol~T~ {
+        <<struct>>
+        +T dato
+        +NodoArbol#42; izquierdo
+        +NodoArbol#42; derecho
     }
 
-    class ArbolBinario~T~ {
-        -Nodo* raiz
-        -int cantidad
-        +construir(T* datos, int n) void
-        +buscar(Clave clave) T#42;
-        +vaciar() void
-        +getCantidad() int
-        +estaVacio() bool
-        -construirEn(T* ordenados, int izq, int der) Nodo#42;
-        -buscarEn(Nodo* n, Clave clave) Nodo#42;
-        -liberar(Nodo* n) void
+    %% ======================= ALGORITMOS (funciones) =======================
+    class Hash {
+        <<funciones>>
+        +funcionHash(string clave, int tam) int
+        +tamanioHash(int n) int
+        +crearHash(string*& claves, V*& valores, int tam) void
+        +insertarHash(string* claves, V* valores, int tam, string clave, V valor) void
+        +buscarHash(string* claves, V* valores, int tam, string clave) V#42;
+        +liberarHash(string* claves, V* valores) void
+        +mostrarHash(string* claves, int tam) void
     }
 
-    class GrafoCampus {
-        -string* nombres
-        -Arista** adyacencia
-        -int numLugares
-        -int capacidad
-        -TablaHash~int~ indice
-        +int INFINITO$
-        +int MAX_METROS = 5000$
-        +agregarLugar(string nombre) bool
-        +conectar(string a, string b, int metros) bool
-        +vaciar() void
-        +cargarPorDefecto() void
-        +existeLugar(string nombre) bool
-        +estanConectados(string a, string b) bool
-        +getNumLugares() int
-        +getNumConexiones() int
-        +getNombre(int posicion) string
-        +rutaMasCorta(string origen, string destino, Pila~string~& camino) int
-        +mostrarMapa() void
-        +mostrarDistanciasDesde(string origen) void
-        +mostrarArbolDeRutas(string origen) void
-        +padreEnArbolDeRutas(string origen, string lugar) string
-        +recorrerConexiones(Accion accion) void
-        -dijkstra(int origen, int* distancia, int* previo) void
-        -dibujarRama(int v, int nivel, int* distancia, int* previo) void
-        -crecer() void
-        -posicionDe(string nombre) int
-        -buscarArista(int desde, int hasta) Arista#42;
-        -agregarArista(int desde, int hasta, int metros) void
+    class Arbol {
+        <<funciones>>
+        +construirArbol(T* ordenados, int izq, int der) NodoArbol#42;
+        +buscarEnArbol(NodoArbol* n, Clave clave) NodoArbol#42;
+        +liberarArbol(NodoArbol* n) void
     }
 
-    %% ============================ ALGORITMOS ============================
+    class Grafo {
+        <<funciones>>
+        +int INFINITO
+        +int MAX_METROS = 5000
+        +existeLugar(ListaDoble lugares, string nombre) bool
+        +estanConectados(ListaDoble caminos, string a, string b) bool
+        +primerLugar(ListaDoble lugares) string
+        +cargarMapaPorDefecto(ListaDoble& lugares, ListaDoble& caminos) void
+        +lugaresEnArreglo(ListaDoble lugares) string#42;
+        +posicionLugar(string* nombres, int n, string nombre) int
+        +armarMatriz(string* nombres, int n, ListaDoble caminos) int#42;#42;
+        +liberarMatriz(int** matriz, int n) void
+        +dijkstra(int** matriz, int n, int origen, int* distancia, int* previo) void
+        +rutaMasCorta(ListaDoble lugares, ListaDoble caminos, string origen, string destino, Pila& camino) int
+        +padreEnArbolDeRutas(ListaDoble lugares, ListaDoble caminos, string origen, string lugar) string
+        +mostrarMapaCampus(ListaDoble lugares, ListaDoble caminos) void
+        +mostrarDistancias(ListaDoble lugares, ListaDoble caminos, string origen) void
+        +dibujarArbolDeRutas(ListaDoble lugares, ListaDoble caminos, string origen) void
+        -dibujarRama(string* nombres, int n, int v, int nivel, int* distancia, int* previo) void
+    }
+
     class Ordenamiento {
-        <<static>>
-        +quickSort(T* arr, int n, Comparador vaAntes) void$
-        +shellSort(T* arr, int n, Comparador vaAntes) void$
-        -quickSortRec(T* arr, int izq, int der, Comparador vaAntes) void$
-        -intercambiar(T& a, T& b) void$
+        <<funciones>>
+        +quickSort(T* arr, int n, Comparador vaAntes) void
+        +quickSortRec(T* arr, int izq, int der, Comparador vaAntes) void
+        +shellSort(T* arr, int n, Comparador vaAntes) void
+        +intercambiar(T& a, T& b) void
     }
 
     class Busqueda {
-        <<static>>
-        +primeraPosicion(T* arr, int n, int clave, ObtenerClave obtener) int$
-        +posicionDespues(T* arr, int n, int clave, ObtenerClave obtener) int$
-        +binariaRecursiva(T* arr, int izq, int der, int clave, ObtenerClave obtener) int$
+        <<funciones>>
+        +primeraPosicion(T* arr, int n, int clave, ObtenerClave obtener) int
+        +posicionDespues(T* arr, int n, int clave, ObtenerClave obtener) int
+        +binariaRecursiva(T* arr, int izq, int der, int clave, ObtenerClave obtener) int
     }
 
     %% ============================ RELACIONES ============================
     %% Composicion (*--): la parte vive y muere con el todo
     MenuPrincipal "1" *-- "1" GestorAsistencia : gestor
-    GestorAsistencia "1" *-- "2" ListaDoble : docentes, asistencias
-    GestorAsistencia "1" *-- "3" TablaHash : indices y aulas
-    GestorAsistencia "1" *-- "1" GrafoCampus : campus
-    GrafoCampus "1" *-- "1" TablaHash : indice
-    CalendarioLaboral "1" *-- "1" TablaHash : feriadosExtra
+    GestorAsistencia "1" *-- "4" ListaDoble : docentes, asistencias, lugares, caminos
+    CalendarioLaboral "1" *-- "1" ListaDoble : feriadosExtra
     Docente "1" *-- "0..7" BloqueHorario : clases
     Asistencia "1" *-- "2" Hora : entrada, salida
     Feriado "1" *-- "2" Fecha : original, descanso
@@ -444,22 +433,28 @@ classDiagram
     ListaDoble "1" o-- "0..*" Asistencia
     ListaDoble "1" o-- "0..*" Feriado
     ListaDoble "1" o-- "0..*" FechaGenerada
-    ArbolBinario "1" o-- "0..*" Docente : punteros
+    ListaDoble "1" o-- "0..*" Camino
+    NodoArbol "1" o-- "0..2" NodoArbol : hijos
+    NodoArbol "1" o-- "1" Docente : puntero
 
     %% Dependencia (..>): la usa dentro de un metodo
     MenuPrincipal ..> Validador
     MenuPrincipal ..> CalendarioLaboral
-    GestorAsistencia ..> ArbolBinario : arma desde la lista
-    GestorAsistencia ..> OrdenPorApellido
+    GestorAsistencia ..> Hash : buscar cedula, aula, asistencia
+    GestorAsistencia ..> Arbol : buscar por apellido
+    GestorAsistencia ..> Grafo : rutas
     GestorAsistencia ..> Persistencia
     GestorAsistencia ..> Ordenamiento
     GestorAsistencia ..> Busqueda
     GestorAsistencia ..> Validador
     GestorAsistencia ..> CalendarioLaboral
-    ArbolBinario ..> Ordenamiento : shellSort
-    GrafoCampus ..> Pila : ruta
-    CalendarioLaboral ..> ListaDoble
+    Arbol ..> NodoArbol
+    Grafo ..> ListaDoble
+    Grafo ..> Camino
+    Grafo ..> Pila : ruta
+    Persistencia ..> Grafo
     CalendarioLaboral ..> Ordenamiento : quickSort
+    CalendarioLaboral ..> Hash : feriados extra, fechas por mes
     CalendarioLaboral ..> Feriado
     CalendarioLaboral ..> FechaGenerada
     Validador ..> CalendarioLaboral
@@ -480,12 +475,14 @@ classDiagram
 | `BloqueHorario` | 3 constructores | `getNumero/Materia/Aula`, `setNumero/Materia/Aula` (validan) | |
 | `Docente` | 3 constructores, constructor copia, `operator=`, destructor (regla de tres) | `getCedula/Nombre/Apellido/NumClases/Capacidad`, `setCedula/Nombre/Apellido` | arreglo dinámico `clases` que crece con `crecer()` |
 | `Asistencia` | 2 constructores | `getCedula/Fecha/Bloque/Entrada/Salida` | |
-| `ListaDoble<T>`, `Pila<T>`, `TablaHash<V>`, `ArbolBinario<T>`, `GrafoCampus` | constructor y destructor; copia bloqueada (`= delete`) | | memoria dinámica con `new` / `delete` |
-| `GestorAsistencia` | constructor | `getMensaje`, `getDocentes`, `getAsistencias`, `getCampus`, `campusEditable`, `getPuntoReferencial`, `existeDocente`, `totalDocentes`, `fijarReferenciaCargada` | |
+| `Camino` | 2 constructores | `getOrigen`, `getDestino`, `getMetros` | |
+| `ListaDoble<T>`, `Pila<T>` | constructor y destructor; copia bloqueada (`= delete`) | | memoria dinámica con `new` / `delete` |
+| `GestorAsistencia` | constructor | `getMensaje`, `getDocentes`, `getAsistencias`, `getLugares`, `getCaminos`, `getPuntoReferencial`, `totalDocentes`, `fijarReferenciaCargada` | |
 
-**Clases internas (struct):** `ListaDoble::Nodo` (dato, siguiente, anterior), `Pila::Nodo` (dato, debajo), `TablaHash::Nodo` (clave, valor, siguiente), `ArbolBinario::Nodo` (dato, izquierdo, derecho), `GrafoCampus::Arista` (destino, metros, siguiente).
+**Clases internas (struct):** `ListaDoble::Nodo` (dato, siguiente, anterior), `Pila::Nodo` (dato, debajo). Además el `struct NodoArbol<T>` (dato, izquierdo, derecho) que usan las funciones del árbol.
 
-**Uso de cada estructura para buscar:**
-- `TablaHash`: búsqueda por clave en O(1): cédula → docente, `bloque|AULA` → cédula, `cédula|fecha|bloque` → asistencia, lugar → posición, fecha → feriado extra.
-- `ArbolBinario`: **solo para buscar**. No tiene `insertar` ni `eliminar`: se arma desde la lista de docentes (se ordena y el del medio queda como raíz) cuando se busca un docente por apellido (menú 3 → 4).
-- `ListaDoble`: guarda los datos; búsqueda secuencial.
+**Dónde se guardan los datos y cómo se busca:**
+- `ListaDoble`: **guarda** los datos (docentes, asistencias, lugares, caminos, feriados extra); búsqueda secuencial.
+- Funciones de **hash**: arman la tabla (dos arreglos dinámicos de `2n+1` casillas, sondeo lineal) desde la lista, buscan y la liberan: cédula → docente, `bloque|AULA` → cédula, `cédula|fecha|bloque` → asistencia, fecha → feriado extra.
+- Funciones del **árbol**: **solo para buscar**. Sin insertar ni eliminar: se arma desde la lista de docentes (se ordena y el del medio queda como raíz) cuando se busca un docente por apellido (menú 3 → 4), y se libera al terminar.
+- Funciones del **grafo**: pasan las listas de lugares y caminos a una matriz de adyacencia y corren Dijkstra.

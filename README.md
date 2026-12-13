@@ -1,7 +1,7 @@
 # Control de Asistencia Docente — ESPE
 
 Proyecto de **Estructura de Datos** (C++). Registra los docentes, sus clases por bloque horario y su asistencia (entrada / salida), solo en días laborables según el calendario de Ecuador (sin fines de semana ni feriados nacionales).
-Permite buscar qué docentes tienen clase a una hora (por ejemplo, las 07:00) con **búsqueda binaria**, usa **tablas hash** para búsquedas inmediatas y modela el campus como un **grafo** para calcular, con **Dijkstra**, la ruta más corta desde un punto referencial hasta cualquier aula.
+Permite buscar qué docentes tienen clase a una hora (por ejemplo, las 07:00) con **búsqueda binaria**, usa **funciones de hash** para buscar por clave y modela el campus como un **grafo** para calcular, con **Dijkstra**, la ruta más corta desde un punto referencial hasta cualquier aula.
 
 ## Reglas del sistema
 
@@ -33,22 +33,22 @@ Los mensajes de rechazo explican el motivo (por ejemplo: *"llegó tarde, la entr
 
 | Tema (sílabo) | Dónde |
 |---|---|
-| 1.1 TDA y **plantillas** (clases genéricas) | `ListaDoble<T>`, `Pila<T>`, `TablaHash<V>`, `Ordenamiento`, `Busqueda` |
+| 1.1 TDA y **plantillas** | Clases genéricas `ListaDoble<T>` y `Pila<T>`; funciones plantilla de hash, árbol, ordenamiento y búsqueda |
 | 1.1 Sobrecarga de operadores y funciones | `Hora` (`+ - < > <= >= == != <<`), `Fecha` (`++ -- + - == != < <= > >= <<`), `Feriado` (`<<`), `BloqueHorario`, `Docente` (`== < = <<`), constructores sobrecargados, `asignarClase` |
-| 1.1 Memoria dinámica | Nodos con `new/delete`; arreglo dinámico de clases en `Docente` (regla de tres); arreglos del grafo y de los reportes |
-| 1.2 **Recursividad** | `QuickSort`, `binariaRecursiva`, `ListaDoble::contarRecursivo`, `ArbolBinario` (construir y buscar), dibujo del árbol de rutas |
-| 1.3 **Árboles** | `ArbolBinario<T, Comparador>`: árbol binario de búsqueda (ABB) **solo para buscar** docentes por apellido. No tiene insertar ni eliminar: los datos ya están en la lista, así que se pasan de la lista a un arreglo, se ordenan (ShellSort) y el árbol se construye recursivamente tomando el del medio como raíz (queda balanceado). Búsqueda recursiva por apellido. Además, el **árbol de rutas más cortas** que genera Dijkstra (`GrafoCampus::mostrarArbolDeRutas`) |
+| 1.1 Memoria dinámica | Nodos con `new/delete`; arreglo dinámico de clases en `Docente` (regla de tres); tablas hash (`new string[tam]`), matriz de adyacencia `int**`, nodos del árbol y arreglos de los reportes |
+| 1.2 **Recursividad** | `QuickSort`, `binariaRecursiva`, `ListaDoble::contarRecursivo`, `construirArbol` / `buscarEnArbol` / `liberarArbol`, dibujo del árbol de rutas |
+| 1.3 **Árboles** | Funciones de `Arbol.h`: árbol binario de búsqueda **solo para buscar** docentes por apellido. No hay insertar ni eliminar: los datos ya están en la lista, así que se pasan a un arreglo, se ordenan (ShellSort) y el árbol se construye recursivamente tomando el del medio como raíz (queda balanceado). Además, el **árbol de rutas más cortas** que genera Dijkstra (`dibujarArbolDeRutas`) |
 | 1.3 **Listas** | `ListaDoble<T>`: docentes (se recorren inicio→fin y fin→inicio) e historial de asistencias |
 | 1.4 **Pilas** | `Pila<T>`: reconstruye la ruta de Dijkstra en orden |
 | 2.1 **Ordenamiento** | `QuickSort` (antes de la búsqueda binaria y para ordenar los feriados del año) y `ShellSort` (docentes por apellido) |
-| 2.3 Búsqueda **secuencial**, **binaria** y **hash** | secuencial en la lista (también en la lista de feriados), binaria en los reportes por hora, hash para cédulas / aulas / asistencias / lugares / feriados extra |
-| 2.5 **Grafos** y **Dijkstra** | `GrafoCampus`: lista de adyacencia con pesos (metros), ruta más corta desde el punto referencial |
+| 2.3 Búsqueda **secuencial**, **binaria** y **hash** | secuencial en la lista (también en la lista de feriados), binaria en los reportes por hora, funciones de hash (`Hash.h`) para cédulas / aulas / asistencias / feriados extra |
+| 2.5 **Grafos** y **Dijkstra** | Funciones de `Grafo.h`: los lugares y pasillos están en listas; se pasan a una matriz de adyacencia con pesos (metros) y Dijkstra da la ruta más corta desde el punto referencial |
 
 ### Búsqueda binaria: "¿quién tiene clase a las 7 de la mañana?"
 
 Menú **3 → 1**. Se arma un arreglo con todas las clases, se ordena por hora de inicio con QuickSort, y la búsqueda binaria encuentra los **dos límites** del grupo (primera posición con esa hora y la primera posición después). Todo lo que queda entre ellos son los docentes de ese bloque. Cualquier hora dentro del bloque sirve (07:30 → bloque 1).
 
-Menú **3 → 2** hace lo mismo con las **asistencias registradas** (opcionalmente de una fecha) y usa una tabla hash para contar cuántas veces asistió cada docente sin repetirlo.
+Menú **3 → 2** hace lo mismo con las **asistencias registradas** (opcionalmente de una fecha) y usa un hash para contar cuántas veces asistió cada docente sin repetirlo.
 
 ### Calendario laboral
 
@@ -56,10 +56,18 @@ Menú **5**. Permite:
 - ver los feriados de un año (con el Domingo de Pascua y cuáles se trasladaron y desde qué día),
 - consultar si una fecha es laborable y, si no, cuál es el siguiente día laborable,
 - listar los días laborables entre dos fechas (máximo 366 días; la final no puede ser anterior a la inicial),
-- generar las fechas de un **día fijo del mes** (el día de la fecha inicial, por ejemplo todos los 30) hasta una fecha final (máximo 10 años). Si el día no es laborable se corre **hacia adelante** al siguiente laborable; si el mes no tiene ese día (30 de febrero) pasa al día 1 del mes siguiente. Cada mes vuelve a empezar desde el día fijo, así que un mes puede quedar sin fecha y otro con dos. Las fechas se guardan en una `ListaDoble<FechaGenerada>` y se muestran con la fecha programada, la real, los días corridos y el motivo; al final se listan los meses con 0 o 2 fechas (contados con una tabla hash `AAAA-MM -> cantidad`).
+- generar las fechas de un **día fijo del mes** (el día de la fecha inicial, por ejemplo todos los 30) hasta una fecha final (máximo 10 años). Si el día no es laborable se corre **hacia adelante** al siguiente laborable; si el mes no tiene ese día (30 de febrero) pasa al día 1 del mes siguiente. Cada mes vuelve a empezar desde el día fijo, así que un mes puede quedar sin fecha y otro con dos. Las fechas se guardan en una `ListaDoble<FechaGenerada>` y se muestran con la fecha programada, la real, los días corridos y el motivo; al final se listan los meses con 0 o 2 fechas (contados con un hash `AAAA-MM -> cantidad`).
 
 Al marcar asistencia en un día no laborable el sistema explica el motivo, por ejemplo:
 *"Hoy es feriado (Batalla de Pichincha): no se puede registrar asistencia. El proximo dia laborable es el martes 2026-05-26."*
+
+### Hash, árbol y grafo: funciones, no clases
+
+Los datos se guardan en las listas (`ListaDoble`). El hash, el árbol y el grafo son **funciones** (en `include/algoritmos/`) que reciben la lista, arman lo que necesitan con memoria dinámica, buscan y lo liberan:
+
+- **Hash** (`Hash.h`): `funcionHash`, `crearHash`, `insertarHash`, `buscarHash`, `liberarHash`, `mostrarHash`. La tabla son dos arreglos dinámicos (claves y valores) de `2n+1` casillas; si hay colisión se prueba la casilla siguiente (sondeo lineal). Se usa para buscar un docente por cédula, saber si un aula está ocupada en un bloque, evitar asistencias repetidas y buscar feriados extra.
+- **Árbol** (`Arbol.h`): `construirArbol`, `buscarEnArbol`, `liberarArbol` (todas recursivas) y un `struct NodoArbol`.
+- **Grafo** (`Grafo.h`): los lugares están en `ListaDoble<string>` y los pasillos en `ListaDoble<Camino>`; `armarMatriz` los pasa a una matriz de adyacencia `int**` y `dijkstra` calcula las rutas.
 
 ### Árboles
 
@@ -80,9 +88,9 @@ Menú **4**. La primera vez se crea un mapa de ejemplo (ENTRADA, BIBLIOTECA, CAF
 
 ```
 include/
-  modelo/        Hora, Fecha, Feriado, FechaGenerada, BloqueHorario, Docente, Asistencia
-  estructuras/   ListaDoble<T>, Pila<T>, TablaHash<V>, ArbolBinario<T, Comparador>, GrafoCampus
-  algoritmos/    Ordenamiento (QuickSort, ShellSort), Busqueda (binaria)
+  modelo/        Hora, Fecha, Feriado, FechaGenerada, BloqueHorario, Docente, Asistencia, Camino
+  estructuras/   ListaDoble<T>, Pila<T>  (las unicas clases de estructuras)
+  algoritmos/    funciones: Hash, Arbol, Grafo (Dijkstra), Ordenamiento (QuickSort, ShellSort), Busqueda (binaria)
   servicios/     Validador, GestorAsistencia (reglas), Persistencia (archivos), CalendarioLaboral (feriados)
   interfaz/      MenuPrincipal (consola)
 src/             los .cpp, con la misma organización, y main.cpp
@@ -106,13 +114,13 @@ Se crean en la carpeta desde donde se ejecuta el programa y se guardan después 
 Doble clic en `compilar.bat`, o desde la carpeta del proyecto:
 
 ```
-g++ -std=c++11 -Iinclude src/main.cpp src/interfaz/MenuPrincipal.cpp src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/estructuras/GrafoCampus.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp -o sistema.exe
+g++ -std=c++11 -Iinclude src/main.cpp src/interfaz/MenuPrincipal.cpp src/servicios/GestorAsistencia.cpp src/servicios/Persistencia.cpp src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/algoritmos/Grafo.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp src/modelo/BloqueHorario.cpp src/modelo/Docente.cpp src/modelo/Asistencia.cpp src/modelo/Camino.cpp -o sistema.exe
 .\sistema.exe
 ```
 
 ### Pruebas automáticas
 
-Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba las estructuras genéricas (incluido el árbol binario de búsqueda), el validador, el modelo, el grafo (Dijkstra) y el calendario laboral (Pascua, feriados 2026 y 2027, operadores de `Fecha`, siguiente día laborable, fechas de un día fijo del mes).
+Doble clic en `pruebas\ejecutar_pruebas.bat`. Prueba la lista y la pila, las funciones de hash, árbol, ordenamiento y búsqueda binaria, el validador, el modelo, las funciones del grafo (matriz y Dijkstra) y el calendario laboral (Pascua, feriados 2026 y 2027, operadores de `Fecha`, siguiente día laborable, fechas de un día fijo del mes).
 
 ### Demostración
 

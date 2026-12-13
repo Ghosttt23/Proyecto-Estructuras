@@ -5,6 +5,7 @@
 #include "interfaz/MenuPrincipal.h"
 #include "servicios/Validador.h"
 #include "servicios/CalendarioLaboral.h"
+#include "algoritmos/Grafo.h"
 
 // ============================================================================
 //                               MENU PRINCIPAL
@@ -49,7 +50,7 @@ void MenuPrincipal::menuDocentes() {
         cout << "  1. Registrar docente" << endl;
         cout << "  2. Asignar clase" << endl;
         cout << "  3. Retirar clase" << endl;
-        cout << "  4. Buscar docente (tabla hash)" << endl;
+        cout << "  4. Buscar docente (hash)" << endl;
         cout << "  5. Listar en orden de registro (inicio -> fin)" << endl;
         cout << "  6. Listar al reves (fin -> inicio)" << endl;
         cout << "  7. Listar por apellido (ShellSort)" << endl;
@@ -138,7 +139,7 @@ void MenuPrincipal::menuCampus() {
         op = Validador::leerEntero("Opcion: ", 0, 8);
         cout << endl;
         switch (op) {
-            case 1: gestor.getCampus().mostrarMapa(); break;
+            case 1: gestor.mostrarMapa(); break;
             case 2: if (!gestor.mostrarDistanciasDesdeReferencia()) mostrarResultado(false); break;
             case 3: rutaEntreLugares(); break;
             case 4: rutaAulaDocente(); break;
@@ -239,7 +240,7 @@ void MenuPrincipal::retirarClase() {
     if (ok) guardar();
 }
 
-// Busca con la tabla hash (cedula -> docente)
+// Busca con hash (cedula -> docente)
 void MenuPrincipal::buscarDocente() {
     cout << "--- Buscar docente ---" << endl;
     string ced = Validador::leerCedula("Cedula: ");
@@ -293,7 +294,7 @@ void MenuPrincipal::conectarLugares() {
     cout << "--- Conectar lugares ---" << endl;
     string a = Validador::leerLugar("Lugar 1: ");
     string b = Validador::leerLugar("Lugar 2: ");
-    int metros = Validador::leerEntero("Distancia en metros (1-5000): ", 1, GrafoCampus::MAX_METROS);
+    int metros = Validador::leerEntero("Distancia en metros (1-5000): ", 1, MAX_METROS);
     bool ok = gestor.conectarLugares(a, b, metros);
     mostrarResultado(ok);
     if (ok) guardar();

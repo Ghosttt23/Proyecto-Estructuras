@@ -4,7 +4,7 @@
 //  Guarda la hora de entrada y, cuando la marca, la hora de salida.
 //
 //  Su "clave" (cedula|fecha|bloque) identifica la asistencia de forma unica;
-//  con ella la tabla hash detecta al instante si ya se marco.
+//  con ella la busqueda con hash detecta si ya se marco.
 // ============================================================================
 #ifndef MODELO_ASISTENCIA_H
 #define MODELO_ASISTENCIA_H
