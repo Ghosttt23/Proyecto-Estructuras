@@ -10,7 +10,7 @@
 //   - ListaDoble<Asistencia>   historial de asistencias
 //   - TablaHash<Asistencia*>   "cedula|fecha|bloque" -> asistencia (evita repetidos)
 //   - ArbolBinario<Docente*>   SOLO para buscar por apellido: se arma desde la lista
-//                              de docentes cuando se necesita (no se inserta aparte)
+//                              de docentes al buscar (no se inserta aparte)
 //   - GrafoCampus              mapa del campus para rutas mas cortas (Dijkstra)
 //
 //  REGLAS:
@@ -35,8 +35,7 @@
 #include "modelo/Docente.h"
 #include "modelo/Asistencia.h"
 
-// Regla de orden del arbol de docentes: por apellido, luego nombre (sin importar
-// mayusculas) y, si se llaman igual, por cedula.
+// Regla de orden del arbol de docentes: por apellido (sin importar mayusculas)
 struct OrdenPorApellido {
     static bool vaAntes(const Docente* const& a, const Docente* const& b);
 };
@@ -55,8 +54,6 @@ private:
     static string claveAula(int bloque, const string& aula);   // "1|A-204"
     bool validarNuevaClase(Docente* d, int bloque, string materia, string aula, bool exigirMapa);
     bool hoyEsLaborable(const string& hoy);   // si no lo es, explica el motivo en "mensaje"
-    // Pasa los docentes de la lista a un arreglo y con el arma el arbol (para buscar)
-    void armarArbolDocentes(ArbolBinario<const Docente*, OrdenPorApellido>& arbol) const;
     void imprimirRuta(const string& origen, const string& destino);
 
 public:
@@ -75,12 +72,10 @@ public:
     bool eliminarDocente(string ced);            // tambien borra sus asistencias
     Docente* buscarDocente(string ced) const;    // con la tabla hash
     bool existeDocente(string ced) const;
-    void compararBusquedas(string ced, int& compHash, int& compSecuencial) const;
     int totalDocentes() const;
     void listarDocentes(bool alReves) const;
     void listarPorApellido() const;              // ShellSort
-    void mostrarArbolDocentes() const;           // dibujo, recorridos, altura y hojas del ABB
-    void buscarPorApellido(string apellido) const;   // ABB: todos los que tienen ese apellido
+    void buscarPorApellido(string apellido) const;   // con el arbol binario de busqueda
     void mostrarTablaHash() const;
 
     // ---- Asistencia (siempre con la fecha de hoy) ----

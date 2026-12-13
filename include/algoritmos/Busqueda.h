@@ -21,11 +21,10 @@
 class Busqueda {
 public:
     template <typename T, typename ObtenerClave>
-    static int primeraPosicion(const T* arr, int n, int clave, ObtenerClave obtenerClave, int& comparaciones) {
+    static int primeraPosicion(const T* arr, int n, int clave, ObtenerClave obtenerClave) {
         int izq = 0, der = n;   // se busca en [izq, der)
         while (izq < der) {
             int medio = izq + (der - izq) / 2;
-            comparaciones++;
             if (obtenerClave(*(arr + medio)) < clave) izq = medio + 1;   // esta a la derecha
             else der = medio;                                         // esta aqui o a la izquierda
         }
@@ -33,11 +32,10 @@ public:
     }
 
     template <typename T, typename ObtenerClave>
-    static int posicionDespues(const T* arr, int n, int clave, ObtenerClave obtenerClave, int& comparaciones) {
+    static int posicionDespues(const T* arr, int n, int clave, ObtenerClave obtenerClave) {
         int izq = 0, der = n;
         while (izq < der) {
             int medio = izq + (der - izq) / 2;
-            comparaciones++;
             if (obtenerClave(*(arr + medio)) <= clave) izq = medio + 1;
             else der = medio;
         }

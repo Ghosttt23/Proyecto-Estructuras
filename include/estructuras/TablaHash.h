@@ -42,7 +42,6 @@ private:
     Nodo** casillas;            // arreglo dinamico de listas enlazadas
     int capacidad;              // numero de casillas
     int cantidad;               // numero de datos guardados
-    mutable int comparaciones;  // claves revisadas en la ultima busqueda
 
     // Funcion hash "djb2": h = h * 33 + caracter, para cada letra de la clave.
     // El resultado se ajusta al tamano de la tabla con el modulo (%).
@@ -52,12 +51,10 @@ private:
         return (int)(h % (unsigned long)cap);
     }
 
-    // Busca el nodo de una clave (nullptr si no existe) y cuenta comparaciones
+    // Busca el nodo de una clave (nullptr si no existe)
     Nodo* buscarNodo(const string& clave) const {
-        comparaciones = 0;
         Nodo* n = *(casillas + funcionHash(clave, capacidad));
         while (n != nullptr) {
-            comparaciones++;
             if (n->clave == clave) return n;
             n = n->siguiente;
         }
@@ -89,7 +86,6 @@ public:
     TablaHash(int capacidadInicial = 11) {
         capacidad = capacidadInicial < 3 ? 3 : capacidadInicial;
         cantidad = 0;
-        comparaciones = 0;
         casillas = new Nodo*[capacidad];
         for (int i = 0; i < capacidad; i++) *(casillas + i) = nullptr;
     }
@@ -188,7 +184,6 @@ public:
 
     int getCantidad() const { return cantidad; }
     int getCapacidad() const { return capacidad; }
-    int getComparaciones() const { return comparaciones; }
     double factorCarga() const { return (double)cantidad / capacidad; }
 };
 

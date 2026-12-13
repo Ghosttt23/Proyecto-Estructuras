@@ -78,18 +78,10 @@ public:
     }
 
     // Busqueda SECUENCIAL: revisa nodo por nodo hasta que "cumple" sea true.
-    // Si se pasa "comparaciones", cuenta cuantos nodos reviso (para compararla con hash).
     template <typename Condicion>
-    T* buscar(Condicion cumple, int* comparaciones = nullptr) const {
-        int revisados = 0;
-        for (Nodo* n = primero; n != nullptr; n = n->siguiente) {
-            revisados++;
-            if (cumple(n->dato)) {
-                if (comparaciones) *comparaciones = revisados;
-                return &n->dato;
-            }
-        }
-        if (comparaciones) *comparaciones = revisados;
+    T* buscar(Condicion cumple) const {
+        for (Nodo* n = primero; n != nullptr; n = n->siguiente)
+            if (cumple(n->dato)) return &n->dato;
         return nullptr;
     }
 

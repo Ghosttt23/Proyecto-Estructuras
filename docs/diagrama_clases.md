@@ -56,10 +56,8 @@ classDiagram
         +retirarClase(string ced, int bloque) bool
         +eliminarDocente(string ced) bool
         +buscarDocente(string ced) Docente#42;
-        +compararBusquedas(string ced, int& compHash, int& compSecuencial) void
         +listarDocentes(bool alReves) void
         +listarPorApellido() void
-        +mostrarArbolDocentes() void
         +buscarPorApellido(string apellido) void
         +mostrarTablaHash() void
         +marcarEntrada(string ced, Hora h) bool
@@ -82,7 +80,6 @@ classDiagram
         +cargarTodo() void
         -validarNuevaClase(Docente* d, int bloque, string materia, string aula, bool exigirMapa) bool
         -hoyEsLaborable(string hoy) bool
-        -armarArbolDocentes(ArbolBinario arbol) void
         -imprimirRuta(string origen, string destino) void
         -claveAula(int bloque, string aula) string$
     }
@@ -329,7 +326,7 @@ classDiagram
         -Nodo* ultimo
         -int cantidad
         +insertarFinal(T d) T#42;
-        +buscar(Condicion cumple, int* comparaciones) T#42;
+        +buscar(Condicion cumple) T#42;
         +eliminarSi(Condicion cumple) int
         +recorrerAdelante(Accion accion) void
         +recorrerAtras(Accion accion) void
@@ -355,7 +352,6 @@ classDiagram
         -Nodo** casillas
         -int capacidad
         -int cantidad
-        -int comparaciones
         +TablaHash(int capacidadInicial)
         +insertar(string clave, V valor) bool
         +buscar(string clave) V#42;
@@ -365,7 +361,6 @@ classDiagram
         +recorrer(Accion accion) void
         +mostrarDistribucion() void
         +factorCarga() double
-        +getComparaciones() int
         -funcionHash(string clave, int cap) int
         -buscarNodo(string clave) Nodo#42;
         -agrandar() void
@@ -374,24 +369,13 @@ classDiagram
     class ArbolBinario~T~ {
         -Nodo* raiz
         -int cantidad
-        -int comparaciones
         +construir(T* datos, int n) void
-        +buscar(T d) T#42;
-        +contiene(T d) bool
-        +buscarTodos(Clave clave, Accion accion) void
-        +inorden(Accion accion) void
-        +preorden(Accion accion) void
-        +postorden(Accion accion) void
-        +porNiveles(Accion accion) void
-        +dibujar(ATexto aTexto) void
-        +altura() int
-        +contarNodosRecursivo() int
-        +contarHojas() int
+        +buscar(Clave clave) T#42;
         +vaciar() void
-        +getRaiz() T#42;
+        +getCantidad() int
+        +estaVacio() bool
         -construirEn(T* ordenados, int izq, int der) Nodo#42;
-        -buscarEn(Nodo* n, T d) Nodo#42;
-        -alturaDe(Nodo* n) int
+        -buscarEn(Nodo* n, Clave clave) Nodo#42;
         -liberar(Nodo* n) void
     }
 
@@ -437,8 +421,8 @@ classDiagram
 
     class Busqueda {
         <<static>>
-        +primeraPosicion(T* arr, int n, int clave, ObtenerClave obtener, int& comparaciones) int$
-        +posicionDespues(T* arr, int n, int clave, ObtenerClave obtener, int& comparaciones) int$
+        +primeraPosicion(T* arr, int n, int clave, ObtenerClave obtener) int$
+        +posicionDespues(T* arr, int n, int clave, ObtenerClave obtener) int$
         +binariaRecursiva(T* arr, int izq, int der, int clave, ObtenerClave obtener) int$
     }
 
@@ -503,5 +487,5 @@ classDiagram
 
 **Uso de cada estructura para buscar:**
 - `TablaHash`: búsqueda por clave en O(1): cédula → docente, `bloque|AULA` → cédula, `cédula|fecha|bloque` → asistencia, lugar → posición, fecha → feriado extra.
-- `ArbolBinario`: **solo para buscar**. No tiene `insertar` ni `eliminar`: se arma desde la lista de docentes (se ordena y el del medio queda como raíz) cuando se busca por apellido o se muestra el árbol.
+- `ArbolBinario`: **solo para buscar**. No tiene `insertar` ni `eliminar`: se arma desde la lista de docentes (se ordena y el del medio queda como raíz) cuando se busca un docente por apellido (menú 3 → 4).
 - `ListaDoble`: guarda los datos; búsqueda secuencial.

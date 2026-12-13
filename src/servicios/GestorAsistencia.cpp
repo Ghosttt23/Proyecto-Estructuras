@@ -24,11 +24,7 @@ GestorAsistencia::GestorAsistencia() {
 string GestorAsistencia::getMensaje() const { return mensaje; }
 
 bool OrdenPorApellido::vaAntes(const Docente* const& a, const Docente* const& b) {
-    string apeA = Validador::aMayusculas(a->getApellido()), apeB = Validador::aMayusculas(b->getApellido());
-    if (apeA != apeB) return apeA < apeB;
-    string nomA = Validador::aMayusculas(a->getNombre()), nomB = Validador::aMayusculas(b->getNombre());
-    if (nomA != nomB) return nomA < nomB;
-    return a->getCedula() < b->getCedula();
+    return Validador::aMayusculas(a->getApellido()) < Validador::aMayusculas(b->getApellido());
 }
 
 string GestorAsistencia::claveAula(int bloque, const string& aula) {
@@ -162,13 +158,6 @@ bool GestorAsistencia::existeDocente(string ced) const {
     return indiceDocentes.contiene(ced);
 }
 
-// Busca la misma cedula con hash y con busqueda secuencial para comparar el trabajo de cada una
-void GestorAsistencia::compararBusquedas(string ced, int& compHash, int& compSecuencial) const {
-    indiceDocentes.buscar(ced);
-    compHash = indiceDocentes.getComparaciones();
-    docentes.buscar([&](const Docente& d) { return d.getCedula() == ced; }, &compSecuencial);
-}
-
 int GestorAsistencia::totalDocentes() const { return docentes.getCantidad(); }
 
 void GestorAsistencia::listarDocentes(bool alReves) const {
@@ -203,83 +192,31 @@ void GestorAsistencia::listarPorApellido() const {
     delete[] arreglo;
 }
 
-// El arbol NO guarda docentes propios: se llena con punteros a los docentes que
-// ya estan en la lista. El arreglo dinamico solo sirve para construirlo.
-void GestorAsistencia::armarArbolDocentes(ArbolBinario<const Docente*, OrdenPorApellido>& arbol) const {
+// Pasa los docentes de la lista a un arreglo, arma el arbol con ese arreglo
+// y busca el apellido de forma recursiva (izquierda si es menor, derecha si es mayor)
+void GestorAsistencia::buscarPorApellido(string apellido) const {
     int n = docentes.getCantidad();
+    if (n == 0) {
+        cout << "No hay docentes registrados." << endl;
+        return;
+    }
     const Docente** arreglo = new const Docente*[n];
     int i = 0;
     docentes.recorrerAdelante([&](const Docente& d) { *(arreglo + i++) = &d; });
-    arbol.construir(arreglo, n);   // ordena el arreglo y arma el arbol balanceado
-    delete[] arreglo;              // el arbol ya tiene sus propios nodos
-}
 
-// Arma el arbol desde la lista y muestra su dibujo y sus recorridos
-void GestorAsistencia::mostrarArbolDocentes() const {
-    if (docentes.estaVacia()) {
-        cout << "No hay docentes registrados." << endl;
-        return;
-    }
-    ArbolBinario<const Docente*, OrdenPorApellido> arbolApellidos;
-    armarArbolDocentes(arbolApellidos);
-    auto texto = [](const Docente* const& d) { return d->getApellido() + " " + d->getNombre(); };
-    cout << "Arbol binario de busqueda de docentes por apellido" << endl;
-    cout << "Se armo desde la lista: se ordenaron (ShellSort) y el del medio quedo como raiz." << endl;
-    cout << "(acostado: la raiz a la izquierda, los MAYORES arriba y los MENORES abajo)" << endl << endl;
-    arbolApellidos.dibujar(texto);
+    ArbolBinario<const Docente*, OrdenPorApellido> arbol;
+    arbol.construir(arreglo, n);
+    delete[] arreglo;   // el arbol ya tiene sus propios nodos
 
-    cout << endl << "Inorden (izq, raiz, der) -> ordenado:" << endl;
-    int n = 1;
-    arbolApellidos.inorden([&](const Docente* const& d) {
-        cout << "   " << setw(3) << n++ << ") " << left << setw(28) << d->nombreCompleto() << right << d->getCedula() << endl;
-    });
-    cout << "Preorden  (raiz, izq, der):";
-    arbolApellidos.preorden([](const Docente* const& d) { cout << " " << d->getApellido(); });
-    cout << endl << "Postorden (izq, der, raiz):";
-    arbolApellidos.postorden([](const Docente* const& d) { cout << " " << d->getApellido(); });
-    cout << endl << "Por niveles:";
-    int nivelActual = -1;
-    arbolApellidos.porNiveles([&](const Docente* const& d, int nivel) {
-        if (nivel != nivelActual) {
-            cout << endl << "   nivel " << nivel << ":";
-            nivelActual = nivel;
-        }
-        cout << " " << d->getApellido();
-    });
-    cout << endl << endl << "Raiz: " << (*arbolApellidos.getRaiz())->nombreCompleto()
-         << " | nodos (contados recursivamente): " << arbolApellidos.contarNodosRecursivo()
-         << " | hojas: " << arbolApellidos.contarHojas()
-         << " | altura: " << arbolApellidos.altura() << endl;
-}
-
-// Arma el arbol desde la lista y baja por el comparando solo el apellido: si es
-// menor va a la izquierda, si es mayor a la derecha; si coincide lo muestra y
-// sigue por ambos lados (puede haber varios docentes con ese apellido)
-void GestorAsistencia::buscarPorApellido(string apellido) const {
-    if (docentes.estaVacia()) {
-        cout << "No hay docentes registrados." << endl;
-        return;
-    }
-    ArbolBinario<const Docente*, OrdenPorApellido> arbolApellidos;
-    armarArbolDocentes(arbolApellidos);
     string buscado = Validador::aMayusculas(apellido);
-    int encontrados = 0;
-    arbolApellidos.buscarTodos(
-        [&](const Docente* const& d) {
-            string ape = Validador::aMayusculas(d->getApellido());
-            if (buscado < ape) return -1;
-            if (buscado > ape) return 1;
-            return 0;
-        },
-        [&](const Docente* const& d) {
-            cout << "   " << *d << endl;
-            encontrados++;
-        });
-    int compArbol = arbolApellidos.getComparaciones();
-    if (encontrados == 0) cout << "[X] No hay docentes con el apellido " << apellido << "." << endl;
-    cout << "Encontrados: " << encontrados << ". El arbol reviso " << compArbol << " nodo(s) de "
-         << arbolApellidos.getCantidad() << " (altura " << arbolApellidos.altura()
-         << "); una busqueda secuencial revisaria los " << docentes.getCantidad() << "." << endl;
+    const Docente** encontrado = arbol.buscar([&](const Docente* const& d) {
+        string ape = Validador::aMayusculas(d->getApellido());
+        if (buscado < ape) return -1;
+        if (buscado > ape) return 1;
+        return 0;
+    });
+    if (encontrado == nullptr) cout << "[X] No hay un docente con el apellido " << apellido << "." << endl;
+    else cout << **encontrado << endl;
 }
 
 void GestorAsistencia::mostrarTablaHash() const {
@@ -475,17 +412,15 @@ void GestorAsistencia::reporteHorarioPorHora(Hora h) {
         return;
     }
     // ...y luego se buscan los limites del grupo completo
-    int comparaciones = 0;
-    int desde = Busqueda::primeraPosicion(filas, total, clave, obtenerClave, comparaciones);
-    int hasta = Busqueda::posicionDespues(filas, total, clave, obtenerClave, comparaciones);
+    int desde = Busqueda::primeraPosicion(filas, total, clave, obtenerClave);
+    int hasta = Busqueda::posicionDespues(filas, total, clave, obtenerClave);
 
     cout << "Docentes con clase en ese bloque:" << endl;
     for (int i = desde; i < hasta; i++)
         cout << "   " << left << setw(28) << (filas + i)->docente->nombreCompleto() << right
              << (filas + i)->docente->getCedula() << " | " << (filas + i)->clase.getMateria()
              << " | Aula " << (filas + i)->clase.getAula() << endl;
-    cout << "Encontrados: " << (hasta - desde) << " de " << total << " clases. La busqueda binaria hallo"
-         << " los dos limites del grupo con " << comparaciones << " comparaciones." << endl;
+    cout << "Encontrados: " << (hasta - desde) << endl;
     delete[] filas;
 }
 
@@ -518,9 +453,8 @@ void GestorAsistencia::reporteAsistenciaPorHora(Hora h, string fecha) {
 
     int clave = BloqueHorario::inicioDe(bloque).enMinutos();
     auto obtenerClave = [](const FilaAsistencia& f) { return f.inicio; };
-    int comparaciones = 0;
-    int desde = Busqueda::primeraPosicion(filas, total, clave, obtenerClave, comparaciones);
-    int hasta = Busqueda::posicionDespues(filas, total, clave, obtenerClave, comparaciones);
+    int desde = Busqueda::primeraPosicion(filas, total, clave, obtenerClave);
+    int hasta = Busqueda::posicionDespues(filas, total, clave, obtenerClave);
 
     cout << "Hora consultada " << h << " -> " << BloqueHorario(bloque)
          << (fecha == "" ? " | todas las fechas" : " | fecha " + fecha) << endl;
@@ -554,8 +488,7 @@ void GestorAsistencia::reporteAsistenciaPorHora(Hora h, string fecha) {
         }
     }
     if (distintos == 0) cout << "Ningun docente registro asistencia en ese bloque." << endl;
-    else cout << "Docentes distintos: " << distintos << ". Busqueda binaria: " << comparaciones
-              << " comparaciones sobre " << total << " asistencias." << endl;
+    else cout << "Docentes distintos: " << distintos << endl;
     delete[] orden;
     delete[] filas;
 }

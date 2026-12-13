@@ -101,10 +101,9 @@ void MenuPrincipal::menuReportes() {
         cout << "  1. Docentes con clase a una hora (horario | QuickSort + busqueda binaria)" << endl;
         cout << "  2. Docentes que asistieron a una hora (asistencias | binaria + hash)" << endl;
         cout << "  3. Ver como estan repartidas las tablas hash" << endl;
-        cout << "  4. Arbol binario de docentes por apellido (dibujo y recorridos)" << endl;
-        cout << "  5. Buscar docentes por apellido (arbol binario de busqueda)" << endl;
+        cout << "  4. Buscar docente por apellido (arbol binario de busqueda)" << endl;
         cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 5);
+        op = Validador::leerEntero("Opcion: ", 0, 4);
         cout << endl;
         if (op == 1) {
             mostrarBloques();
@@ -116,8 +115,6 @@ void MenuPrincipal::menuReportes() {
         } else if (op == 3) {
             gestor.mostrarTablaHash();
         } else if (op == 4) {
-            gestor.mostrarArbolDocentes();
-        } else if (op == 5) {
             gestor.buscarPorApellido(Validador::leerNombre("Apellido a buscar: "));
         }
         if (op != 0) pausa();
@@ -242,17 +239,13 @@ void MenuPrincipal::retirarClase() {
     if (ok) guardar();
 }
 
-// Busca con la tabla hash y muestra cuanto trabajo habria costado la busqueda secuencial
+// Busca con la tabla hash (cedula -> docente)
 void MenuPrincipal::buscarDocente() {
     cout << "--- Buscar docente ---" << endl;
     string ced = Validador::leerCedula("Cedula: ");
-    int compHash = 0, compSecuencial = 0;
-    gestor.compararBusquedas(ced, compHash, compSecuencial);
     Docente* d = gestor.buscarDocente(ced);
     if (d == nullptr) cout << "[X] No existe un docente con esa cedula." << endl;
     else cout << *d << endl;
-    cout << "Comparaciones -> tabla hash: " << compHash
-         << " | busqueda secuencial en la lista: " << compSecuencial << endl;
 }
 
 void MenuPrincipal::eliminarDocente() {
