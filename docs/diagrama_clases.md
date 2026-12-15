@@ -33,6 +33,7 @@ classDiagram
         -consultarFecha() void
         -listarDiasLaborables() void
         -generarFechasDiaFijo() void
+        -saludar() void
         -mostrarResultado(bool ok) void
         -guardar() void
         -pedirCedulaExistente() string

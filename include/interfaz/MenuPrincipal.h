@@ -47,6 +47,7 @@ private:
     void generarFechasDiaFijo();
 
     // ---- Ayudas ----
+    void saludar();                       // saludo segun la hora y aviso del calendario
     void titulo(string texto);
     void mostrarBloques();
     void mostrarResultado(bool ok);       // imprime el mensaje del gestor con [OK] o [X]

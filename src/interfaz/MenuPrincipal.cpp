@@ -14,6 +14,7 @@
 void MenuPrincipal::iniciar() {
     gestor.cargarTodo();   // recupera lo guardado la ultima vez
     cout << gestor.getMensaje() << endl;
+    saludar();   // despues de cargar, asi ya se conocen los feriados extra
 
     int opcion = -1;
     while (opcion != 0) {
@@ -367,6 +368,38 @@ void MenuPrincipal::generarFechasDiaFijo() {
 // ============================================================================
 //                                   AYUDAS
 // ============================================================================
+
+// Saludo segun la hora del reloj y aviso del calendario laboral:
+//  - si hoy no es laborable, dice por que y cual es el siguiente dia laborable
+//  - si hoy es laborable, dice cuantos dias faltan para el proximo feriado
+void MenuPrincipal::saludar() {
+    int horas = Hora::horaActual().getHoras();
+    string saludo;
+    if (horas < 12) saludo = "Buenos dias";          // 00:00 - 11:59
+    else if (horas < 19) saludo = "Buenas tardes";   // 12:00 - 18:59
+    else saludo = "Buenas noches";                   // 19:00 - 23:59
+    cout << endl << "  " << saludo << "! Bienvenido al Control de Asistencia Docente." << endl;
+
+    Fecha hoy = Fecha::hoy();
+    if (!CalendarioLaboral::esLaborable(hoy)) {
+        cout << "  Hoy no se registra asistencia (" << CalendarioLaboral::motivoNoLaborable(hoy) << ")." << endl;
+        cout << "  El siguiente dia laborable es el " << CalendarioLaboral::siguienteLaborable(hoy).textoConDia()
+             << "." << endl;
+        return;
+    }
+
+    // Busca el proximo feriado dia por dia (como maximo un anio hacia adelante)
+    Fecha dia = hoy + 1;
+    for (int faltan = 1; faltan <= CalendarioLaboral::MAX_DIAS_RANGO; faltan++, ++dia) {
+        string nombre = CalendarioLaboral::nombreFeriado(dia);
+        if (nombre != "") {
+            if (faltan == 1) cout << "  Manana es feriado: " << nombre << "." << endl;
+            else cout << "  Faltan " << faltan << " dias para el proximo feriado: " << nombre
+                      << " (" << dia.textoConDia() << ")." << endl;
+            return;
+        }
+    }
+}
 
 void MenuPrincipal::titulo(string texto) {
     cout << endl << "==================================================" << endl;
