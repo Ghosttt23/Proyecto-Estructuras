@@ -7,14 +7,14 @@
 //  estar lo que busca; asi, en cada paso el problema se reduce a la mitad.
 //  Con 1000 datos necesita ~10 comparaciones (la secuencial, hasta 1000).
 //
-//  Como varios docentes pueden tener clase a la MISMA hora, no basta con
+//  Como varios NRCs pueden estar en la MISMA franja, no basta con
 //  encontrar uno: se buscan los dos limites del grupo.
 //      primeraPosicion -> primer elemento con clave >= buscada
 //      posicionDespues -> primer elemento con clave >  buscada
 //  Todo lo que esta entre esos dos indices tiene exactamente la clave buscada.
 //
 //  "obtenerClave" es una funcion que dice cual es la clave numerica de cada
-//  elemento (ej. la hora de inicio de la clase en minutos).
+//  elemento (ej. el numero de franja de un NRC).
 // ============================================================================
 #ifndef ALGORITMOS_BUSQUEDA_H
 #define ALGORITMOS_BUSQUEDA_H

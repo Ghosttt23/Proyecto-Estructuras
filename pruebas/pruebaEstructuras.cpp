@@ -1,11 +1,10 @@
 // ============================================================================
 //  pruebaEstructuras.cpp
-//  Prueba las plantillas ListaDoble y Pila, y las funciones de hash, arbol,
+//  Prueba la plantilla ListaDoble y las funciones de hash, arbol,
 //  QuickSort, ShellSort y busqueda binaria.
 //  Compilar: g++ -Iinclude pruebas/pruebaEstructuras.cpp -o pruebaEstructuras
 // ============================================================================
 #include "estructuras/ListaDoble.h"
-#include "estructuras/Pila.h"
 #include "algoritmos/Hash.h"
 #include "algoritmos/Arbol.h"
 #include "algoritmos/Ordenamiento.h"
@@ -24,14 +23,6 @@ int main() {
     comprobar(*lista.buscar([](int x) { return x == 40; }) == 40, "busqueda secuencial encuentra 40");
     comprobar(lista.buscar([](int x) { return x == 45; }) == nullptr, "busqueda secuencial no encuentra 45");
     comprobar(lista.eliminarSi([](int x) { return x > 30; }) == 2 && lista.getCantidad() == 3, "elimina los mayores a 30");
-
-    cout << "--- Pila ---" << endl;
-    Pila<string> pila;
-    pila.apilar("A"); pila.apilar("B"); pila.apilar("C");
-    string s, orden = "";
-    while (pila.desapilar(s)) orden += s;
-    comprobar(orden == "CBA", "el ultimo en entrar es el primero en salir (LIFO)");
-    comprobar(!pila.desapilar(s), "desapilar una pila vacia devuelve false");
 
     cout << "--- Hash (funciones) ---" << endl;
     int tam = tamanioHash(50);
@@ -101,13 +92,13 @@ int main() {
     shellSort(desdeLista, 7, menor);
     NodoArbol<int>* raiz = construirArbol(desdeLista, 0, 6);
     delete[] desdeLista;
-    comprobar(raiz != nullptr && raiz->dato == 40, "la raiz es el del medio (40)");
-    comprobar(raiz->izquierdo->dato == 20 && raiz->derecho->dato == 60, "menores a la izquierda, mayores a la derecha");
+    comprobar(raiz != nullptr && (*raiz).dato == 40, "la raiz es el del medio (40)");
+    comprobar((*(*raiz).izquierdo).dato == 20 && (*(*raiz).derecho).dato == 60, "menores a la izquierda, mayores a la derecha");
     int buscado = 70;
     auto claveArbol = [&](int x) { return buscado < x ? -1 : (buscado > x ? 1 : 0); };
-    comprobar(buscarEnArbol(raiz, claveArbol) != nullptr && buscarEnArbol(raiz, claveArbol)->dato == 70, "encuentra 70");
+    comprobar(buscarEnArbol(raiz, claveArbol) != nullptr && (*buscarEnArbol(raiz, claveArbol)).dato == 70, "encuentra 70");
     buscado = 10;
-    comprobar(buscarEnArbol(raiz, claveArbol) != nullptr && buscarEnArbol(raiz, claveArbol)->dato == 10, "encuentra 10");
+    comprobar(buscarEnArbol(raiz, claveArbol) != nullptr && (*buscarEnArbol(raiz, claveArbol)).dato == 10, "encuentra 10");
     buscado = 35;
     comprobar(buscarEnArbol(raiz, claveArbol) == nullptr, "35 no esta");
     liberarArbol(raiz);

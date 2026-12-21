@@ -13,13 +13,13 @@ Feriado::Feriado() {
 }
 
 Feriado::Feriado(string nombre, Fecha fecha) {
-    this->nombre = nombre;
+    (*this).nombre = nombre;
     fechaOriginal = fecha;
     fechaDescanso = fecha;
 }
 
 Feriado::Feriado(string nombre, Fecha original, Fecha descanso) {
-    this->nombre = nombre;
+    (*this).nombre = nombre;
     fechaOriginal = original;
     fechaDescanso = descanso;
 }

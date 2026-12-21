@@ -6,33 +6,35 @@
 #include "servicios/Validador.h"
 #include "servicios/CalendarioLaboral.h"
 #include "algoritmos/Grafo.h"
+#include <cstdlib>
 
 // ============================================================================
 //                               MENU PRINCIPAL
 // ============================================================================
 
 void MenuPrincipal::iniciar() {
-    gestor.cargarTodo();   // recupera lo guardado la ultima vez
+    gestor.cargarTodo();   // lee los TXT (asignaturas, NRCs, profesores, movimientos...)
     cout << gestor.getMensaje() << endl;
-    saludar();   // despues de cargar, asi ya se conocen los feriados extra
+    saludar();
 
     int opcion = -1;
     while (opcion != 0) {
-        titulo("CONTROL DE ASISTENCIA DOCENTE - ESPE");
+        titulo("ASIGNACION DE NRCs A DOCENTES - ESPE");
         cout << "  Hoy: " << Validador::fechaHoy() << " (" << Validador::nombreDia(Validador::fechaHoy())
-             << ")  |  Docentes: " << gestor.totalDocentes() << endl << endl;
-        cout << "  1. Docentes" << endl;
-        cout << "  2. Asistencia (entrada / salida)" << endl;
-        cout << "  3. Busquedas y reportes" << endl;
+             << ")  |  Asignaturas: " << gestor.totalAsignaturas() << "  |  NRCs: " << gestor.totalNrcs()
+             << "  |  Profesores: " << gestor.totalProfesores() << endl << endl;
+        cout << "  1. Administrador (asignaturas, NRCs y profesores)" << endl;
+        cout << "  2. Docente (ingresar con su codigo)" << endl;
+        cout << "  3. Consultas y reportes" << endl;
         cout << "  4. Mapa del campus y rutas" << endl;
         cout << "  5. Calendario laboral (feriados)" << endl;
         cout << "  0. Salir" << endl;
         opcion = Validador::leerEntero("Opcion: ", 0, 5);
 
         switch (opcion) {
-            case 1: menuDocentes(); break;
-            case 2: menuAsistencia(); break;
-            case 3: menuReportes(); break;
+            case 1: menuAdministrador(); break;
+            case 2: menuDocente(); break;
+            case 3: menuConsultas(); break;
             case 4: menuCampus(); break;
             case 5: menuCalendario(); break;
             case 0: guardar(); cout << "Datos guardados. Hasta luego." << endl; break;
@@ -41,117 +43,267 @@ void MenuPrincipal::iniciar() {
 }
 
 // ============================================================================
-//                                  SUBMENUS
+//                               ADMINISTRADOR
 // ============================================================================
 
-void MenuPrincipal::menuDocentes() {
+// El administrador prepara todo, pero NO asigna NRCs a los profesores
+void MenuPrincipal::menuAdministrador() {
     int op = -1;
     while (op != 0) {
-        titulo("DOCENTES");
-        cout << "  1. Registrar docente" << endl;
-        cout << "  2. Asignar clase" << endl;
-        cout << "  3. Retirar clase" << endl;
-        cout << "  4. Buscar docente (hash)" << endl;
-        cout << "  5. Listar en orden de registro (inicio -> fin)" << endl;
-        cout << "  6. Listar al reves (fin -> inicio)" << endl;
-        cout << "  7. Listar por apellido (ShellSort)" << endl;
-        cout << "  8. Eliminar docente" << endl;
+        titulo("ADMINISTRADOR");
+        cout << "  1. Ver asignaturas (leidas de " << GestorAsignacion::ARCHIVO_ASIGNATURAS << ")" << endl;
+        cout << "  2. Consultar una asignatura y sus NRCs (busqueda binaria)" << endl;
+        cout << "  3. Generar NRCs para una asignatura" << endl;
+        cout << "  4. Listar NRCs" << endl;
+        cout << "  5. Registrar profesor" << endl;
+        cout << "  6. Listar profesores" << endl;
+        cout << "  7. Eliminar profesor" << endl;
+        cout << "  0. Volver" << endl;
+        op = Validador::leerEntero("Opcion: ", 0, 7);
+        cout << endl;
+        switch (op) {
+            case 1: gestor.listarAsignaturas(); break;
+            case 2: consultarAsignatura(); break;
+            case 3: generarNrcs(); break;
+            case 4: listarNrcs(); break;
+            case 5: registrarProfesor(); break;
+            case 6: listarProfesores(); break;
+            case 7: eliminarProfesor(); break;
+        }
+        if (op != 0) pausa();
+    }
+}
+
+void MenuPrincipal::consultarAsignatura() {
+    gestor.listarAsignaturas();
+    cout << endl;
+    gestor.consultarAsignatura(Validador::leerCodigo("Codigo de la asignatura (ej. 06): ", 2));
+}
+
+// Se pide cuantos NRCs y la franja de cada uno (menu del 1 al 7).
+// Una materia puede tener varios NRCs (paralelos) en la misma franja:
+// se puede escoger una sola franja para todos o una para cada uno.
+void MenuPrincipal::generarNrcs() {
+    const int MAX_POR_VEZ = 20;
+    cout << "--- Generar NRCs ---" << endl;
+    if (gestor.totalAsignaturas() == 0) {
+        cout << "[X] No hay asignaturas. Revise el archivo " << GestorAsignacion::ARCHIVO_ASIGNATURAS << "." << endl;
+        return;
+    }
+    gestor.listarAsignaturas();
+    cout << endl;
+    string codAsig = Validador::leerCodigo("Codigo de la asignatura (ej. 06): ", 2);
+    Asignatura* a = gestor.buscarAsignatura(codAsig);
+    if (a == nullptr) {
+        cout << "[X] No existe la asignatura " << codAsig << "." << endl;
+        return;
+    }
+    cout << (*a).getNombre() << " (" << textoDias((*a).getDias()) << ")" << endl << endl;
+    gestor.mostrarFranjasDeAsignatura(codAsig);
+    int cantidad = Validador::leerEntero("Cuantos NRCs generar (1-" + to_string(MAX_POR_VEZ) + "): ", 1, MAX_POR_VEZ);
+    bool mismaFranja = cantidad > 1 && Validador::leerSiNo("Todos en la misma franja? (S/N): ");
+    int franja = 0;
+    if (mismaFranja) franja = pedirFranja("Franja de los " + to_string(cantidad) + " NRCs (1-7): ");
+    for (int k = 1; k <= cantidad; k++) {
+        if (!mismaFranja) {
+            cout << endl;
+            gestor.mostrarFranjasDeAsignatura(codAsig);
+            franja = Validador::leerEntero("Franja del NRC " + to_string(k) + " de " + to_string(cantidad) + " (1-7): ",
+                                           1, TOTAL_FRANJAS);
+        }
+        bool ok = gestor.generarNrc(codAsig, franja);
+        mostrarResultado(ok);
+        if (!ok) break;   // solo falla si se llego al maximo de 9999 NRCs
+    }
+    guardar();
+}
+
+void MenuPrincipal::listarNrcs() {
+    cout << "Ordenar por: 1) codigo  2) asignatura (ShellSort)  3) franja (QuickSort)" << endl;
+    int orden = Validador::leerEntero("Orden: ", 1, 3);
+    cout << endl;
+    gestor.listarNrcs(orden);
+}
+
+void MenuPrincipal::registrarProfesor() {
+    cout << "--- Registrar profesor (el codigo se genera solo) ---" << endl;
+    string ced = Validador::leerCedula("Cedula: ");
+    if (gestor.existeCedula(ced)) {   // se avisa antes de pedir el resto de datos
+        cout << "[X] Ya existe un profesor con esa cedula." << endl;
+        return;
+    }
+    string nom = Validador::leerNombre("Nombre(s): ");
+    string ape = Validador::leerNombre("Apellido(s): ");
+    bool ok = gestor.registrarProfesor(ced, nom, ape);
+    mostrarResultado(ok);
+    if (ok) guardar();
+}
+
+void MenuPrincipal::listarProfesores() {
+    cout << "Orden: 1) de registro (inicio -> fin)  2) al reves (fin -> inicio)  3) por apellido (ShellSort)" << endl;
+    int orden = Validador::leerEntero("Orden: ", 1, 3);
+    cout << endl;
+    if (orden == 3) gestor.listarPorApellido();
+    else gestor.listarProfesores(orden == 2);
+}
+
+void MenuPrincipal::eliminarProfesor() {
+    cout << "--- Eliminar profesor ---" << endl;
+    string cod = Validador::leerCodigo("Codigo del profesor (ej. 0001): ", 4);
+    if (!gestor.mostrarProfesor(cod)) return;
+    if (!Validador::leerSiNo("Sus NRCs quedaran libres y se borraran sus asistencias. Confirmar? (S/N): ")) {
+        cout << "Operacion cancelada." << endl;
+        return;
+    }
+    mostrarResultado(gestor.eliminarProfesor(cod));
+    guardar();
+}
+
+// ============================================================================
+//                                  DOCENTE
+// ============================================================================
+
+// El profesor es el usuario: entra con su codigo y trabaja solo con sus datos
+void MenuPrincipal::menuDocente() {
+    titulo("INGRESO DE DOCENTE");
+    string cod = Validador::leerCodigo("Su codigo de profesor (ej. 0001): ", 4);
+    Profesor* p = gestor.buscarProfesor(cod);
+    if (p == nullptr) {
+        cout << "[X] No existe un profesor con el codigo " << cod << ". Pida al administrador que lo registre." << endl;
+        pausa();
+        return;
+    }
+    int op = -1;
+    while (op != 0) {
+        titulo("DOCENTE: " + (*gestor.buscarProfesor(cod)).nombreCompleto());
+        gestor.mostrarProfesor(cod);   // sus datos y sus NRCs
+        cout << endl;
+        cout << "  1. Ver NRCs (libres y ocupados)" << endl;
+        cout << "  2. Escoger un NRC" << endl;
+        cout << "  3. Marcar entrada" << endl;
+        cout << "  4. Marcar salida" << endl;
+        cout << "  5. Mis movimientos" << endl;
+        cout << "  6. Mis asistencias" << endl;
+        cout << "  7. Mi horario semanal" << endl;
+        cout << "  0. Salir de la cuenta" << endl;
+        op = Validador::leerEntero("Opcion: ", 0, 7);
+        cout << endl;
+        switch (op) {
+            case 1: gestor.mostrarNrcsDisponibles(); break;
+            case 2: escogerNrc(cod); break;
+            case 3: marcar(cod, true); break;
+            case 4: marcar(cod, false); break;
+            case 5: gestor.movimientosDeProfesor(cod); break;
+            case 6: gestor.mostrarHistorialDe(cod); break;
+            case 7: gestor.mostrarHorarioProfesor(cod); break;
+        }
+        if (op != 0) pausa();
+    }
+}
+
+// Se muestra la tabla de NRCs, el docente escoge uno y se aplican las validaciones.
+// La fecha es la del sistema; la hora es la actual (o se escribe para simular).
+void MenuPrincipal::escogerNrc(string codProf) {
+    cout << "--- Escoger NRC ---" << endl;
+    if (gestor.totalNrcs() == 0) {
+        cout << "[X] Todavia no hay NRCs. El administrador debe generarlos." << endl;
+        return;
+    }
+    gestor.mostrarNrcsDisponibles();
+    cout << endl;
+    string texto = Validador::leerTexto("Codigo del NRC (ej. 0001, Enter = cancelar): ");
+    while (texto != "" && !(Validador::esEntero(texto) && texto.length() <= 4 && stoi(texto) > 0)) {
+        cout << "   [!] Escriba el codigo del NRC (hasta 4 digitos) o Enter para cancelar." << endl;
+        texto = Validador::leerTexto("Codigo del NRC (ej. 0001, Enter = cancelar): ");
+    }
+    if (texto == "") {
+        cout << "Operacion cancelada." << endl;
+        return;
+    }
+    string codNrc = Validador::conCeros(stoi(texto), 4);
+    cout << "Fecha del registro: " << Validador::fechaHoy() << " (automatica)" << endl;
+    Hora h = Validador::leerHoraOActual("Hora del registro (Enter = hora actual, o HH:MM para simular): ");
+    bool ok = gestor.asignarNrc(codProf, codNrc, h);
+    mostrarResultado(ok);
+    if (ok) guardar();
+}
+
+// La fecha siempre es la de hoy; la hora se toma del reloj o se escribe para simular
+void MenuPrincipal::marcar(string codProf, bool esEntrada) {
+    cout << (esEntrada ? "--- Marcar entrada ---" : "--- Marcar salida ---") << endl;
+    cout << "Entrada: hasta " << TOLERANCIA << " min despues del inicio de la franja | Salida: desde "
+         << TOLERANCIA << " min antes del fin" << endl;
+    string hoy = Validador::fechaHoy();
+    cout << "Fecha: " << hoy << " (" << Validador::nombreDia(hoy) << ")" << endl;
+    Hora h = Validador::leerHoraOActual("Hora (Enter = hora actual, o HH:MM para simular): ");
+    bool ok = esEntrada ? gestor.marcarEntrada(codProf, h) : gestor.marcarSalida(codProf, h);
+    mostrarResultado(ok);
+    if (ok) guardar();
+}
+
+// ============================================================================
+//                           CONSULTAS Y REPORTES
+// ============================================================================
+
+void MenuPrincipal::menuConsultas() {
+    int op = -1;
+    while (op != 0) {
+        titulo("CONSULTAS Y REPORTES");
+        cout << "  1. Consultar profesor por codigo (datos y NRCs | hash)" << endl;
+        cout << "  2. Historial de movimientos" << endl;
+        cout << "  3. NRCs de una franja (QuickSort + busqueda binaria)" << endl;
+        cout << "  4. Historial de asistencias" << endl;
+        cout << "  5. Buscar profesor por apellido (arbol binario de busqueda)" << endl;
+        cout << "  6. Grafo de NRCs (asignatura - NRC - profesor)" << endl;
+        cout << "  7. Horario semanal de un profesor" << endl;
+        cout << "  8. Horario semanal de todos los NRCs" << endl;
         cout << "  0. Volver" << endl;
         op = Validador::leerEntero("Opcion: ", 0, 8);
         cout << endl;
         switch (op) {
-            case 1: registrarDocente(); break;
-            case 2: asignarClase(); break;
-            case 3: retirarClase(); break;
-            case 4: buscarDocente(); break;
-            case 5: gestor.listarDocentes(false); break;
-            case 6: gestor.listarDocentes(true); break;
-            case 7: gestor.listarPorApellido(); break;
-            case 8: eliminarDocente(); break;
+            case 1: gestor.mostrarProfesor(Validador::leerCodigo("Codigo del profesor (ej. 0001): ", 4)); break;
+            case 2: gestor.mostrarMovimientos(); break;
+            case 3: gestor.reporteNrcsPorFranja(pedirFranja("Franja (1-7): ")); break;
+            case 4: gestor.mostrarHistorial(); break;
+            case 5: gestor.buscarPorApellido(Validador::leerNombre("Apellido a buscar: ")); break;
+            case 6: gestor.mostrarGrafoNrc(); break;
+            case 7: gestor.mostrarHorarioProfesor(Validador::leerCodigo("Codigo del profesor (ej. 0001): ", 4)); break;
+            case 8: gestor.mostrarHorarioGeneral(); break;
         }
         if (op != 0) pausa();
     }
 }
 
-void MenuPrincipal::menuAsistencia() {
-    int op = -1;
-    while (op != 0) {
-        titulo("ASISTENCIA");
-        cout << "  Entrada: hasta " << BloqueHorario::TOLERANCIA << " min despues del inicio | Salida: desde "
-             << BloqueHorario::TOLERANCIA << " min antes del fin" << endl << endl;
-        cout << "  1. Marcar entrada" << endl;
-        cout << "  2. Marcar salida" << endl;
-        cout << "  3. Historial general" << endl;
-        cout << "  4. Historial de un docente" << endl;
-        cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 4);
-        cout << endl;
-        switch (op) {
-            case 1: marcar(true); break;
-            case 2: marcar(false); break;
-            case 3: gestor.mostrarHistorial(); break;
-            case 4: gestor.mostrarHistorialDe(Validador::leerCedula("Cedula: ")); break;
-        }
-        if (op != 0) pausa();
-    }
-}
-
-void MenuPrincipal::menuReportes() {
-    int op = -1;
-    while (op != 0) {
-        titulo("BUSQUEDAS Y REPORTES");
-        cout << "  1. Docentes con clase a una hora (horario | QuickSort + busqueda binaria)" << endl;
-        cout << "  2. Docentes que asistieron a una hora (asistencias | binaria + hash)" << endl;
-        cout << "  3. Ver como estan repartidas las tablas hash" << endl;
-        cout << "  4. Buscar docente por apellido (arbol binario de busqueda)" << endl;
-        cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 4);
-        cout << endl;
-        if (op == 1) {
-            mostrarBloques();
-            gestor.reporteHorarioPorHora(Validador::leerHora("Hora a consultar (HH:MM, ej. 07:00): "));
-        } else if (op == 2) {
-            Hora h = Validador::leerHora("Hora a consultar (HH:MM, ej. 07:00): ");
-            string fecha = Validador::leerFechaOpcional("Fecha AAAA-MM-DD (Enter = todas las fechas): ");
-            gestor.reporteAsistenciaPorHora(h, fecha);
-        } else if (op == 3) {
-            gestor.mostrarTablaHash();
-        } else if (op == 4) {
-            gestor.buscarPorApellido(Validador::leerNombre("Apellido a buscar: "));
-        }
-        if (op != 0) pausa();
-    }
-}
+// ============================================================================
+//                              MAPA DEL CAMPUS
+// ============================================================================
 
 void MenuPrincipal::menuCampus() {
     int op = -1;
     while (op != 0) {
         titulo("MAPA DEL CAMPUS (GRAFO)");
-        cout << "  Punto referencial actual: " << gestor.getPuntoReferencial() << endl << endl;
+        cout << "  Lugares y pasillos leidos de " << GestorAsignacion::ARCHIVO_CAMPUS
+             << " | Punto de partida: " << gestor.getPuntoReferencial() << endl << endl;
         cout << "  1. Ver mapa (lista de adyacencia)" << endl;
-        cout << "  2. Distancias desde el punto referencial (Dijkstra)" << endl;
-        cout << "  3. Ruta mas corta entre dos lugares" << endl;
-        cout << "  4. Ruta al aula de un docente" << endl;
-        cout << "  5. Cambiar punto referencial" << endl;
-        cout << "  6. Agregar lugar / aula" << endl;
-        cout << "  7. Conectar dos lugares (pasillo)" << endl;
-        cout << "  8. Arbol de rutas mas cortas desde el punto referencial" << endl;
+        cout << "  2. Distancias desde el punto de partida (Dijkstra)" << endl;
+        cout << "  3. Arbol de rutas mas cortas desde el punto de partida" << endl;
+        cout << "  4. Ver el grafo y su matriz de adyacencia (ventana)" << endl;
         cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 8);
+        op = Validador::leerEntero("Opcion: ", 0, 4);
         cout << endl;
         switch (op) {
             case 1: gestor.mostrarMapa(); break;
             case 2: if (!gestor.mostrarDistanciasDesdeReferencia()) mostrarResultado(false); break;
-            case 3: rutaEntreLugares(); break;
-            case 4: rutaAulaDocente(); break;
-            case 5: cambiarReferencia(); break;
-            case 6: agregarLugar(); break;
-            case 7: conectarLugares(); break;
-            case 8: if (!gestor.mostrarArbolDeRutas()) mostrarResultado(false); break;
+            case 3: if (!gestor.mostrarArbolDeRutas()) mostrarResultado(false); break;
+            case 4: if (!gestor.abrirGrafoEnVentana()) mostrarResultado(false); break;
         }
         if (op != 0) pausa();
     }
 }
+
+// ============================================================================
+//                            CALENDARIO LABORAL
+// ============================================================================
 
 void MenuPrincipal::menuCalendario() {
     int op = -1;
@@ -160,173 +312,16 @@ void MenuPrincipal::menuCalendario() {
         cout << "  No se registra asistencia los sabados, domingos ni feriados." << endl << endl;
         cout << "  1. Ver los feriados de un anio" << endl;
         cout << "  2. Consultar si una fecha es laborable" << endl;
-        cout << "  3. Listar los dias laborables entre dos fechas" << endl;
-        cout << "  4. Generar fechas de un dia fijo del mes (ej. todos los 30)" << endl;
         cout << "  0. Volver" << endl;
-        op = Validador::leerEntero("Opcion: ", 0, 4);
+        op = Validador::leerEntero("Opcion: ", 0, 2);
         cout << endl;
         switch (op) {
-            case 1: CalendarioLaboral::mostrarFeriadosDelAnio(Validador::leerEntero("Anio (2000-2100): ", 2000, 2100)); break;
+            case 1: CalendarioLaboral::mostrarFeriadosDelAnio(Validador::leerEntero("Anio (2026-2027): ", 2026, 2027)); break;
             case 2: consultarFecha(); break;
-            case 3: listarDiasLaborables(); break;
-            case 4: generarFechasDiaFijo(); break;
         }
         if (op != 0) pausa();
     }
 }
-
-// ============================================================================
-//                             OPCIONES DE DOCENTES
-// ============================================================================
-
-// Registra al docente y le pide sus clases; debe quedar con al menos una
-void MenuPrincipal::registrarDocente() {
-    cout << "--- Registrar docente ---" << endl;
-    string ced = Validador::leerCedula("Cedula: ");
-    if (gestor.existeDocente(ced)) {   // se avisa antes de pedir el resto de datos
-        cout << "[X] Ya existe un docente con esa cedula." << endl;
-        return;
-    }
-    string nom = Validador::leerNombre("Nombre(s): ");
-    string ape = Validador::leerNombre("Apellido(s): ");
-    if (!gestor.registrarDocente(ced, nom, ape)) {
-        mostrarResultado(false);
-        return;
-    }
-    mostrarResultado(true);
-
-    int clases = 0;
-    bool otra = true;
-    while (otra) {
-        cout << endl;
-        mostrarBloques();
-        int bloque = Validador::leerEntero("Bloque (1-7): ", 1, 7);
-        string materia = Validador::leerMateria("Materia: ");
-        string aula = Validador::leerAula("Aula (ej. A-204): ");
-        bool ok = gestor.asignarClase(ced, bloque, materia, aula);
-        mostrarResultado(ok);
-        if (ok) clases++;
-        otra = Validador::leerSiNo(clases == 0 ? "Debe tener al menos una clase. Intentar de nuevo? (S/N): "
-                                               : "Agregar otra clase? (S/N): ");
-    }
-    if (clases == 0) {   // sin ninguna clase valida, el registro se cancela
-        gestor.eliminarDocente(ced);
-        cout << "[X] Registro cancelado: el docente no tiene ninguna clase." << endl;
-    }
-    guardar();
-}
-
-void MenuPrincipal::asignarClase() {
-    cout << "--- Asignar clase ---" << endl;
-    string ced = pedirCedulaExistente();
-    if (ced == "") return;
-    cout << "Clases actuales:" << endl << *gestor.buscarDocente(ced) << endl << endl;
-    mostrarBloques();
-    int bloque = Validador::leerEntero("Bloque (1-7): ", 1, 7);
-    string materia = Validador::leerMateria("Materia: ");
-    string aula = Validador::leerAula("Aula (ej. A-204): ");
-    bool ok = gestor.asignarClase(ced, bloque, materia, aula);
-    mostrarResultado(ok);
-    if (ok) guardar();
-}
-
-void MenuPrincipal::retirarClase() {
-    cout << "--- Retirar clase ---" << endl;
-    string ced = pedirCedulaExistente();
-    if (ced == "") return;
-    cout << *gestor.buscarDocente(ced) << endl;
-    int bloque = Validador::leerEntero("Bloque a retirar (1-7): ", 1, 7);
-    bool ok = gestor.retirarClase(ced, bloque);
-    mostrarResultado(ok);
-    if (ok) guardar();
-}
-
-// Busca con hash (cedula -> docente)
-void MenuPrincipal::buscarDocente() {
-    cout << "--- Buscar docente ---" << endl;
-    string ced = Validador::leerCedula("Cedula: ");
-    Docente* d = gestor.buscarDocente(ced);
-    if (d == nullptr) cout << "[X] No existe un docente con esa cedula." << endl;
-    else cout << *d << endl;
-}
-
-void MenuPrincipal::eliminarDocente() {
-    cout << "--- Eliminar docente ---" << endl;
-    string ced = pedirCedulaExistente();
-    if (ced == "") return;
-    cout << *gestor.buscarDocente(ced) << endl;
-    if (!Validador::leerSiNo("Se borraran tambien sus asistencias. Confirmar? (S/N): ")) {
-        cout << "Operacion cancelada." << endl;
-        return;
-    }
-    mostrarResultado(gestor.eliminarDocente(ced));
-    guardar();
-}
-
-// ============================================================================
-//                            OPCIONES DE ASISTENCIA
-// ============================================================================
-
-// La fecha siempre es la de hoy (reloj de la computadora); la hora se escribe o se toma del reloj
-void MenuPrincipal::marcar(bool esEntrada) {
-    cout << (esEntrada ? "--- Marcar entrada ---" : "--- Marcar salida ---") << endl;
-    string ced = pedirCedulaExistente();
-    if (ced == "") return;
-    string hoy = Validador::fechaHoy();
-    cout << "Fecha: " << hoy << " (" << Validador::nombreDia(hoy) << ")" << endl;
-    Hora h = Validador::leerHoraOActual("Hora (HH:MM, Enter = hora actual): ");
-    bool ok = esEntrada ? gestor.marcarEntrada(ced, h) : gestor.marcarSalida(ced, h);
-    mostrarResultado(ok);
-    if (ok) guardar();
-}
-
-// ============================================================================
-//                              OPCIONES DEL MAPA
-// ============================================================================
-
-void MenuPrincipal::agregarLugar() {
-    cout << "--- Agregar lugar ---" << endl;
-    bool ok = gestor.agregarLugar(Validador::leerLugar("Nombre (ej. A-305, AUDITORIO): "));
-    mostrarResultado(ok);
-    if (ok) guardar();
-}
-
-void MenuPrincipal::conectarLugares() {
-    cout << "--- Conectar lugares ---" << endl;
-    string a = Validador::leerLugar("Lugar 1: ");
-    string b = Validador::leerLugar("Lugar 2: ");
-    int metros = Validador::leerEntero("Distancia en metros (1-5000): ", 1, MAX_METROS);
-    bool ok = gestor.conectarLugares(a, b, metros);
-    mostrarResultado(ok);
-    if (ok) guardar();
-}
-
-void MenuPrincipal::rutaEntreLugares() {
-    cout << "--- Ruta mas corta ---" << endl;
-    string origen = Validador::leerTexto("Origen (Enter = " + gestor.getPuntoReferencial() + "): ");
-    if (origen == "") origen = gestor.getPuntoReferencial();
-    string destino = Validador::leerLugar("Destino: ");
-    if (!gestor.mostrarRuta(origen, destino)) mostrarResultado(false);
-}
-
-void MenuPrincipal::rutaAulaDocente() {
-    cout << "--- Ruta al aula de un docente ---" << endl;
-    string ced = pedirCedulaExistente();
-    if (ced == "") return;
-    cout << *gestor.buscarDocente(ced) << endl;
-    int bloque = Validador::leerEntero("Bloque de la clase (1-7): ", 1, 7);
-    if (!gestor.rutaAlAulaDeDocente(ced, bloque)) mostrarResultado(false);
-}
-
-void MenuPrincipal::cambiarReferencia() {
-    bool ok = gestor.cambiarPuntoReferencial(Validador::leerLugar("Nuevo punto referencial: "));
-    mostrarResultado(ok);
-    if (ok) guardar();
-}
-
-// ============================================================================
-//                           OPCIONES DEL CALENDARIO
-// ============================================================================
 
 void MenuPrincipal::consultarFecha() {
     cout << "--- Consultar fecha ---" << endl;
@@ -346,39 +341,17 @@ void MenuPrincipal::consultarFecha() {
     cout << "   El siguiente dia laborable es el " << CalendarioLaboral::siguienteLaborable(f).textoConDia() << "." << endl;
 }
 
-void MenuPrincipal::listarDiasLaborables() {
-    cout << "--- Dias laborables entre dos fechas (maximo " << CalendarioLaboral::MAX_DIAS_RANGO << " dias) ---" << endl;
-    Fecha inicio = Validador::leerFecha("Fecha inicial (AAAA-MM-DD): ");
-    Fecha limite = inicio + (CalendarioLaboral::MAX_DIAS_RANGO - 1);   // contando ambas fechas
-    Fecha fin = Validador::leerFechaFinal("Fecha final (AAAA-MM-DD): ", inicio, limite);
-    cout << endl;
-    CalendarioLaboral::mostrarDiasLaborables(inicio, fin);
-}
-
-// El dia de la fecha inicial es el dia fijo (2027-01-30 -> todos los dias 30)
-void MenuPrincipal::generarFechasDiaFijo() {
-    cout << "--- Fechas de un dia fijo del mes (maximo " << CalendarioLaboral::MAX_ANIOS_DIA_FIJO << " anios) ---" << endl;
-    Fecha inicio = Validador::leerFecha("Fecha inicial (su dia es el dia fijo, AAAA-MM-DD): ");
-    Fecha limite = inicio.sumarAnios(CalendarioLaboral::MAX_ANIOS_DIA_FIJO);
-    Fecha fin = Validador::leerFechaFinal("Fecha final (AAAA-MM-DD): ", inicio, limite);
-    cout << endl;
-    CalendarioLaboral::mostrarFechasDiaFijo(inicio, fin);
-}
-
 // ============================================================================
 //                                   AYUDAS
 // ============================================================================
 
-// Saludo segun la hora del reloj y aviso del calendario laboral:
-//  - si hoy no es laborable, dice por que y cual es el siguiente dia laborable
-//  - si hoy es laborable, dice cuantos dias faltan para el proximo feriado
 void MenuPrincipal::saludar() {
     int horas = Hora::horaActual().getHoras();
     string saludo;
-    if (horas < 12) saludo = "Buenos dias";          // 00:00 - 11:59
-    else if (horas < 19) saludo = "Buenas tardes";   // 12:00 - 18:59
-    else saludo = "Buenas noches";                   // 19:00 - 23:59
-    cout << endl << "  " << saludo << "! Bienvenido al Control de Asistencia Docente." << endl;
+    if (horas < 12) saludo = "Buenos dias";
+    else if (horas < 19) saludo = "Buenas tardes";
+    else saludo = "Buenas noches";
+    cout << endl << "  " << saludo << "! Bienvenido al sistema de asignacion de NRCs." << endl;
 
     Fecha hoy = Fecha::hoy();
     if (!CalendarioLaboral::esLaborable(hoy)) {
@@ -387,9 +360,7 @@ void MenuPrincipal::saludar() {
              << "." << endl;
         return;
     }
-
-    // Busca el proximo feriado dia por dia (como maximo un anio hacia adelante)
-    Fecha dia = hoy + 1;
+    Fecha dia = hoy + 1;   // busca el proximo feriado dia por dia (maximo un anio)
     for (int faltan = 1; faltan <= CalendarioLaboral::MAX_DIAS_RANGO; faltan++, ++dia) {
         string nombre = CalendarioLaboral::nombreFeriado(dia);
         if (nombre != "") {
@@ -407,10 +378,15 @@ void MenuPrincipal::titulo(string texto) {
     cout << "==================================================" << endl;
 }
 
-void MenuPrincipal::mostrarBloques() {
-    cout << "Bloques:" << endl;
-    for (int i = 1; i <= BloqueHorario::TOTAL_BLOQUES; i++)
-        cout << "   " << BloqueHorario(i) << endl;
+void MenuPrincipal::mostrarFranjas() {
+    cout << "Franjas:" << endl;
+    for (int i = 1; i <= TOTAL_FRANJAS; i++)
+        cout << "   " << textoFranja(franjaDesdeNumero(i)) << endl;
+}
+
+int MenuPrincipal::pedirFranja(string mensaje) {
+    mostrarFranjas();
+    return Validador::leerEntero(mensaje, 1, TOTAL_FRANJAS);
 }
 
 void MenuPrincipal::mostrarResultado(bool ok) {
@@ -421,15 +397,11 @@ void MenuPrincipal::guardar() {
     if (!gestor.guardarTodo()) cout << "[X] " << gestor.getMensaje() << endl;
 }
 
-string MenuPrincipal::pedirCedulaExistente() {
-    string ced = Validador::leerCedula("Cedula del docente: ");
-    if (!gestor.existeDocente(ced)) {
-        cout << "[X] No existe un docente con esa cedula." << endl;
-        return "";
-    }
-    return ced;
-}
-
 void MenuPrincipal::pausa() {
     Validador::leerTexto("\nPresione Enter para continuar...");
+}
+
+void MenuPrincipal::limpiarPantalla() {
+    cout.flush();
+    system("cls");   // comando de la consola de Windows
 }

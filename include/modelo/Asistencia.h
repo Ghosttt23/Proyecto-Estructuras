@@ -1,21 +1,23 @@
 // ============================================================================
 //  Asistencia.h
-//  QUE ES: la asistencia de UN docente en UNA clase (bloque) de UNA fecha.
+//  QUE ES: la asistencia de UN profesor a UN NRC en UNA fecha.
 //  Guarda la hora de entrada y, cuando la marca, la hora de salida.
+//  La franja se copia del NRC (sirve para revisar la tolerancia de 10 min).
 //
-//  Su "clave" (cedula|fecha|bloque) identifica la asistencia de forma unica;
+//  Su "clave" (profesor|fecha|nrc) identifica la asistencia de forma unica;
 //  con ella la busqueda con hash detecta si ya se marco.
 // ============================================================================
 #ifndef MODELO_ASISTENCIA_H
 #define MODELO_ASISTENCIA_H
 
-#include "modelo/Hora.h"
+#include "modelo/Franja.h"
 
 class Asistencia {
 private:
-    string cedula;
+    string codigoProfesor;
+    string codigoNrc;
     string fecha;        // AAAA-MM-DD
-    int bloque;          // 1 a 7
+    Franja franja;
     Hora entrada;
     Hora salida;
     bool conEntrada;     // true cuando ya marco la entrada
@@ -24,12 +26,13 @@ private:
 public:
     // ---- Constructores sobrecargados ----
     Asistencia();
-    Asistencia(string cedula, string fecha, int bloque);
+    Asistencia(string codProf, string codNrc, string fecha, Franja f);
 
     // ---- Getters ----
-    string getCedula() const;
+    string getCodigoProfesor() const;
+    string getCodigoNrc() const;
     string getFecha() const;
-    int getBloque() const;
+    Franja getFranja() const;
     Hora getEntrada() const;
     Hora getSalida() const;
     bool tieneEntrada() const;
@@ -39,10 +42,10 @@ public:
     void marcarEntrada(Hora h);
     void marcarSalida(Hora h);
 
-    string clave() const;                                            // "cedula|fecha|bloque"
-    static string generarClave(string ced, string fecha, int bloque);
+    string clave() const;                                                // "0001|2026-12-21|0003"
+    static string generarClave(string codProf, string fecha, string codNrc);
 
-    // Imprime: 2026-12-07 | Bloque 1 | Entrada 07:05 | Salida 08:55
+    // Imprime: 2026-12-21 | NRC 0003 | Franja 3 | Entrada 11:05 | Salida 12:55
     friend ostream& operator<<(ostream& os, const Asistencia& a);
 };
 

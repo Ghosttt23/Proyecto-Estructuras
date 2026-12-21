@@ -8,10 +8,13 @@
 //  A la izquierda de cada nodo van los menores y a la derecha los mayores,
 //  asi que al buscar se baja por un solo lado en cada nodo.
 //
-//  DONDE SE USA: GestorAsistencia::buscarPorApellido (menu 3 -> 4).
+//  DONDE SE USA: GestorAsignacion::buscarPorApellido (Consultas -> 5).
 // ============================================================================
 #ifndef ALGORITMOS_ARBOL_H
 #define ALGORITMOS_ARBOL_H
+
+#include <string>
+using namespace std;
 
 // Un nodo del arbol: el dato y sus dos hijos
 template <typename T>
@@ -28,9 +31,9 @@ NodoArbol<T>* construirArbol(T* ordenados, int izq, int der) {
     if (izq > der) return nullptr;
     int medio = (izq + der) / 2;
     NodoArbol<T>* n = new NodoArbol<T>;
-    n->dato = *(ordenados + medio);
-    n->izquierdo = construirArbol(ordenados, izq, medio - 1);
-    n->derecho = construirArbol(ordenados, medio + 1, der);
+    (*n).dato = *(ordenados + medio);
+    (*n).izquierdo = construirArbol(ordenados, izq, medio - 1);
+    (*n).derecho = construirArbol(ordenados, medio + 1, der);
     return n;
 }
 
@@ -39,9 +42,9 @@ NodoArbol<T>* construirArbol(T* ordenados, int izq, int der) {
 template <typename T, typename Clave>
 NodoArbol<T>* buscarEnArbol(NodoArbol<T>* n, Clave clave) {
     if (n == nullptr) return nullptr;     // no esta
-    int c = clave(n->dato);
-    if (c < 0) return buscarEnArbol(n->izquierdo, clave);
-    if (c > 0) return buscarEnArbol(n->derecho, clave);
+    int c = clave((*n).dato);
+    if (c < 0) return buscarEnArbol((*n).izquierdo, clave);
+    if (c > 0) return buscarEnArbol((*n).derecho, clave);
     return n;                             // encontrado
 }
 
@@ -49,8 +52,8 @@ NodoArbol<T>* buscarEnArbol(NodoArbol<T>* n, Clave clave) {
 template <typename T>
 void liberarArbol(NodoArbol<T>* n) {
     if (n == nullptr) return;
-    liberarArbol(n->izquierdo);
-    liberarArbol(n->derecho);
+    liberarArbol((*n).izquierdo);
+    liberarArbol((*n).derecho);
     delete n;
 }
 

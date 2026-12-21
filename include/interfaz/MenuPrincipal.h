@@ -2,58 +2,55 @@
 //  MenuPrincipal.h
 //  QUE ES: la interfaz en consola. Muestra los menus, pide los datos con
 //  el Validador (que los vuelve a pedir si estan mal) y llama al gestor.
-//  No tiene reglas de negocio: esas viven en GestorAsistencia.
+//  No tiene reglas de negocio: esas viven en GestorAsignacion.
 //
-//  Organizado en submenus:
-//   1. Docentes   2. Asistencia   3. Busquedas y reportes   4. Mapa del campus
-//   5. Calendario laboral (feriados de Ecuador)
+//  Organizado por ROLES y submenus:
+//   1. Administrador: asignaturas, generar NRCs y profesores (no asigna)
+//   2. Docente: entra con su codigo, ve sus datos y NRCs, escoge un NRC
+//      y marca su asistencia
+//   3. Consultas y reportes (hash, ordenamientos, busqueda binaria, arbol, grafo)
+//   4. Mapa del campus   5. Calendario laboral
 // ============================================================================
 #ifndef INTERFAZ_MENU_PRINCIPAL_H
 #define INTERFAZ_MENU_PRINCIPAL_H
 
-#include "servicios/GestorAsistencia.h"
+#include "servicios/GestorAsignacion.h"
 
 class MenuPrincipal {
 private:
-    GestorAsistencia gestor;
+    GestorAsignacion gestor;
 
     // ---- Submenus ----
-    void menuDocentes();
-    void menuAsistencia();
-    void menuReportes();
+    void menuAdministrador();
+    void menuDocente();
+    void menuConsultas();
     void menuCampus();
     void menuCalendario();
 
-    // ---- Opciones de docentes ----
-    void registrarDocente();
-    void asignarClase();
-    void retirarClase();
-    void buscarDocente();
-    void eliminarDocente();
+    // ---- Opciones del administrador ----
+    void consultarAsignatura();
+    void generarNrcs();
+    void listarNrcs();
+    void registrarProfesor();
+    void listarProfesores();
+    void eliminarProfesor();
 
-    // ---- Opciones de asistencia ----
-    void marcar(bool esEntrada);
-
-    // ---- Opciones del mapa ----
-    void agregarLugar();
-    void conectarLugares();
-    void rutaEntreLugares();
-    void rutaAulaDocente();
-    void cambiarReferencia();
+    // ---- Opciones del docente ----
+    void escogerNrc(string codProf);
+    void marcar(string codProf, bool esEntrada);
 
     // ---- Opciones del calendario ----
     void consultarFecha();
-    void listarDiasLaborables();
-    void generarFechasDiaFijo();
 
     // ---- Ayudas ----
     void saludar();                       // saludo segun la hora y aviso del calendario
     void titulo(string texto);
-    void mostrarBloques();
+    void mostrarFranjas();                // las 7 franjas con su horario
+    int pedirFranja(string mensaje);      // menu del 1 al 7
     void mostrarResultado(bool ok);       // imprime el mensaje del gestor con [OK] o [X]
     void guardar();                       // guarda despues de cada cambio
-    string pedirCedulaExistente();        // "" si el docente no existe
     void pausa();
+    void limpiarPantalla();
 
 public:
     void iniciar();

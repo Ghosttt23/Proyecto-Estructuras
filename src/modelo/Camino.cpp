@@ -11,9 +11,9 @@ Camino::Camino() {
 }
 
 Camino::Camino(string origen, string destino, int metros) {
-    this->origen = origen;
-    this->destino = destino;
-    this->metros = metros;
+    (*this).origen = origen;
+    (*this).destino = destino;
+    (*this).metros = metros;
 }
 
 string Camino::getOrigen() const { return origen; }

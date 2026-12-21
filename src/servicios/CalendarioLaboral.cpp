@@ -12,6 +12,7 @@
 
 // La lista static de feriados extra se crea una sola vez para todo el programa
 ListaDoble<Feriado> CalendarioLaboral::feriadosExtra;
+ListaDoble<ReglaFeriado> CalendarioLaboral::reglas;
 
 // ============================================================================
 //                         CALCULO DE LOS FERIADOS
@@ -59,37 +60,35 @@ Fecha CalendarioLaboral::trasladar(Fecha original) {
     }
 }
 
-// 1) Se arma un arreglo dinamico con los 11 feriados nacionales y los extra del anio
+// 1) Se arma un arreglo dinamico con los feriados nacionales (calculados con las
+//    reglas de feriados.txt) y los extra del anio
 // 2) Se ordena por fecha de descanso con QuickSort
 // 3) Se pasan a la lista doble
 int CalendarioLaboral::feriadosDelAnio(int anio, ListaDoble<Feriado>& lista) {
     lista.vaciar();
-    Feriado* arreglo = new Feriado[FERIADOS_NACIONALES + feriadosExtra.getCantidad()];
+    Feriado* arreglo = new Feriado[reglas.getCantidad() + feriadosExtra.getCantidad()];
     int n = 0;
 
-    // ---- No se trasladan ----
+    // ---- Nacionales: cada regla dice como se calcula el dia ----
     Fecha pascua = domingoDePascua(anio);
-    *(arreglo + n++) = Feriado("Anio Nuevo", Fecha(1, 1, anio));
-    *(arreglo + n++) = Feriado("Carnaval (lunes)", pascua - 48);
-    *(arreglo + n++) = Feriado("Carnaval (martes)", pascua - 47);
-    *(arreglo + n++) = Feriado("Viernes Santo", pascua - 2);
-    *(arreglo + n++) = Feriado("Navidad", Fecha(25, 12, anio));
-
-    // ---- Se trasladan con la regla ----
-    Fecha original = Fecha(1, 5, anio);
-    *(arreglo + n++) = Feriado("Dia del Trabajo", original, trasladar(original));
-    original = Fecha(24, 5, anio);
-    *(arreglo + n++) = Feriado("Batalla de Pichincha", original, trasladar(original));
-    original = Fecha(10, 8, anio);
-    *(arreglo + n++) = Feriado("Primer Grito de Independencia", original, trasladar(original));
-    original = Fecha(9, 10, anio);
-    *(arreglo + n++) = Feriado("Independencia de Guayaquil", original, trasladar(original));
-
-    // ---- Caso especial: Difuntos y Cuenca van juntos ----
-    Fecha difuntos = Fecha(2, 11, anio);
-    Fecha descansoDifuntos = trasladar(difuntos);
-    *(arreglo + n++) = Feriado("Dia de los Difuntos", difuntos, descansoDifuntos);
-    *(arreglo + n++) = Feriado("Independencia de Cuenca", Fecha(3, 11, anio), descansoDifuntos + 1);
+    Fecha descansoAnterior = pascua;   // para las reglas tipo S
+    reglas.recorrerAdelante([&](const ReglaFeriado& r) {
+        Fecha original;
+        Fecha descanso;
+        if (r.getTipo() == 'P') {
+            int dias = r.getDiasDesdePascua();
+            original = dias < 0 ? pascua - (-dias) : pascua + dias;
+            descanso = original;
+        } else {
+            if (!Fecha::esValida(r.getDia(), r.getMes(), anio)) return;   // 29 de febrero en anio no bisiesto
+            original = Fecha(r.getDia(), r.getMes(), anio);
+            if (r.getTipo() == 'F') descanso = original;                  // no se traslada
+            else if (r.getTipo() == 'T') descanso = trasladar(original);  // ley de 2016
+            else descanso = descansoAnterior + 1;                         // 'S': junto al anterior
+        }
+        *(arreglo + n++) = Feriado(r.getNombre(), original, descanso);
+        descansoAnterior = descanso;
+    });
 
     // ---- Extra (del archivo) que caen en ese anio ----
     feriadosExtra.recorrerAdelante([&](const Feriado& extra) {
@@ -171,60 +170,6 @@ string CalendarioLaboral::motivoNoLaborable(const Fecha& f) {
 }
 
 // ============================================================================
-//                       FECHAS DE UN DIA FIJO DEL MES
-// ============================================================================
-
-// Ejemplo con dia fijo 30, del 2027-01-30 al 2027-04-30:
-//   2027-01-30 es sabado          -> se corre al lunes 2027-02-01 (enero queda sin fecha)
-//   2027-02-30 no existe          -> pasa al 1 de marzo: lunes 2027-03-01
-//   2027-03-30 martes laborable   -> 2027-03-30 (marzo queda con dos fechas)
-//   2027-04-30 feriado (Dia del Trabajo trasladado del sabado 1 de mayo) -> lunes 2027-05-03
-// Cada mes se vuelve a empezar desde el dia fijo, no desde el dia corrido.
-int CalendarioLaboral::generarFechasDiaFijo(Fecha inicio, Fecha fin, ListaDoble<FechaGenerada>& lista) {
-    lista.vaciar();
-    int diaFijo = inicio.getDia();
-    int mes = inicio.getMes();
-    int anio = inicio.getAnio();
-    int limite = fin.getAnio() * 10000 + fin.getMes() * 100 + fin.getDia();   // fin como AAAAMMDD
-    int n = 0;
-
-    // Se compara la fecha programada como numero AAAAMMDD porque puede no existir (2027-02-30)
-    while (anio * 10000 + mes * 100 + diaFijo <= limite) {
-        Fecha real;          // dia que se va a usar
-        Fecha base;          // desde donde se cuentan los dias corridos
-        string motivo = "";
-        int corridos = 0;
-
-        if (Fecha::esValida(diaFijo, mes, anio)) {
-            base = Fecha(diaFijo, mes, anio);
-            real = base;
-        } else {
-            // El mes no tiene ese dia: se cuenta desde el ultimo dia del mes y se pasa al 1 del siguiente
-            base = Fecha(Fecha::diasDelMes(mes, anio), mes, anio);
-            real = base + 1;
-            corridos = 1;
-            motivo = "el mes no tiene dia " + to_string(diaFijo);
-        }
-        // Siempre hacia adelante: mientras no sea laborable se anota el motivo y se avanza un dia
-        while (!esLaborable(real)) {
-            motivo += (motivo == "" ? "" : ", ") + motivoNoLaborable(real);
-            ++real;
-            corridos++;
-        }
-        n++;
-        lista.insertarFinal(FechaGenerada(n, diaFijo, mes, anio, real, corridos, motivo));
-
-        // El mes siguiente vuelve a empezar desde el dia fijo
-        mes++;
-        if (mes > 12) {
-            mes = 1;
-            anio++;
-        }
-    }
-    return n;
-}
-
-// ============================================================================
 //                              FERIADOS EXTRA
 // ============================================================================
 
@@ -257,6 +202,49 @@ bool CalendarioLaboral::cargarFeriadosExtra(string ruta, int& ignoradas) {
     return true;
 }
 
+// Lee las reglas de los feriados nacionales. Lineas que empiezan con # son comentarios.
+//   F;1;1;Anio Nuevo    T;24;5;Batalla de Pichincha    S;3;11;...    P;-2;Viernes Santo
+bool CalendarioLaboral::cargarFeriadosNacionales(string ruta, int& ignoradas) {
+    reglas.vaciar();
+    ifstream archivo(ruta);
+    if (!archivo.is_open()) return false;
+
+    string linea;
+    string* campos = new string[5];   // arreglo dinamico con los campos de cada linea
+    while (getline(archivo, linea)) {
+        if (!linea.empty() && linea.back() == '\r') linea.pop_back();   // fin de linea de Windows
+        if (linea == "" || linea.front() == '#') continue;
+        int n = 0;   // separa por ';'
+        *campos = "";
+        for (char c : linea) {
+            if (c == ';') {
+                n++;
+                if (n < 5) *(campos + n) = "";
+            } else if (n < 5) {
+                *(campos + n) += c;
+            }
+        }
+        n++;
+        ReglaFeriado regla;
+        if (n == 4 && (*campos == "F" || *campos == "T" || *campos == "S") &&
+            Validador::esEnteroEnRango(*(campos + 1), 1, 31) && Validador::esEnteroEnRango(*(campos + 2), 1, 12)) {
+            regla = ReglaFeriado((*campos).at(0), stoi(*(campos + 1)), stoi(*(campos + 2)), *(campos + 3));
+        } else if (n == 3 && *campos == "P") {
+            string dias = *(campos + 1);
+            bool negativo = dias != "" && dias.front() == '-';
+            if (negativo) dias = dias.substr(1);
+            if (Validador::esEnteroEnRango(dias, 0, 100))
+                regla = ReglaFeriado(negativo ? -stoi(dias) : stoi(dias), *(campos + 2));
+        }
+        if (regla.esValida()) reglas.insertarFinal(regla);
+        else ignoradas++;
+    }
+    delete[] campos;
+    return true;
+}
+
+int CalendarioLaboral::totalFeriadosNacionales() { return reglas.getCantidad(); }
+
 int CalendarioLaboral::totalFeriadosExtra() { return feriadosExtra.getCantidad(); }
 void CalendarioLaboral::limpiarFeriadosExtra() { feriadosExtra.vaciar(); }
 
@@ -275,80 +263,4 @@ void CalendarioLaboral::mostrarFeriadosDelAnio(int anio) {
         if (f.fueTrasladado()) trasladados++;
     });
     cout << "Total: " << total << " feriados (" << trasladados << " trasladados)." << endl;
-}
-
-// Recorre el rango con el operador ++ y separa laborables, fines de semana y feriados
-void CalendarioLaboral::mostrarDiasLaborables(Fecha inicio, Fecha fin) {
-    int laborables = 0, finesDeSemana = 0, feriados = 0;
-    cout << "Dias laborables del " << inicio << " al " << fin << ":" << endl;
-    for (Fecha d = inicio; d <= fin; ++d) {
-        if (d.esFinDeSemana()) {
-            finesDeSemana++;
-            continue;
-        }
-        Feriado f;
-        if (buscarFeriado(d, f)) {
-            cout << "    --  " << d.nombreDia() << " " << d << "  feriado: " << f.getNombre() << endl;
-            feriados++;
-        } else {
-            cout << "   " << setw(3) << laborables + 1 << ") " << d.nombreDia() << " " << d << endl;
-            laborables++;
-        }
-    }
-    cout << "Laborables: " << laborables << " | fines de semana: " << finesDeSemana
-         << " | feriados entre semana: " << feriados << endl;
-}
-
-// Muestra la tabla de fechas generadas y, con un hash "AAAA-MM" -> cantidad,
-// cuenta cuantas fechas reales cayeron en cada mes para avisar los meses con 0 o 2.
-void CalendarioLaboral::mostrarFechasDiaFijo(Fecha inicio, Fecha fin) {
-    ListaDoble<FechaGenerada> lista;
-    int total = generarFechasDiaFijo(inicio, fin, lista);
-    cout << "Dia fijo " << inicio.getDia() << ", del " << inicio << " al " << fin
-         << " (si no es laborable se corre hacia adelante):" << endl;
-    cout << "   #   Programada    Fecha real             Corrido y motivo" << endl;
-
-    int tam = tamanioHash(total);
-    string* claves;
-    int* fechasPorMes;
-    crearHash(claves, fechasPorMes, tam);
-    Fecha ultima = inicio;
-    int corridas = 0;
-    lista.recorrerAdelante([&](const FechaGenerada& g) {
-        cout << g << endl;
-        Fecha real = g.getFechaReal();
-        string clave = real.texto().substr(0, 7);   // "2027-03"
-        int* cantidad = buscarHash(claves, fechasPorMes, tam, clave);
-        if (cantidad == nullptr) insertarHash(claves, fechasPorMes, tam, clave, 1);
-        else (*cantidad)++;
-        if (real > ultima) ultima = real;
-        if (g.fueCorrida()) corridas++;
-    });
-    cout << "Total: " << total << " fechas (" << corridas << " corridas)." << endl;
-
-    // Se revisa mes por mes, desde el mes inicial hasta el mes de la ultima fecha
-    // (o el de la fecha final, el que sea mas tarde)
-    Fecha hasta = ultima > fin ? ultima : fin;
-    int mes = inicio.getMes(), anio = inicio.getAnio();
-    int especiales = 0;
-    cout << endl << "Meses con 0 o con 2 fechas:" << endl;
-    while (anio < hasta.getAnio() || (anio == hasta.getAnio() && mes <= hasta.getMes())) {
-        string clave = to_string(anio) + "-" + (mes < 10 ? "0" : "") + to_string(mes);
-        int* cantidad = buscarHash(claves, fechasPorMes, tam, clave);
-        int c = cantidad == nullptr ? 0 : *cantidad;
-        if (c != 1) {
-            cout << "   " << Fecha::nombreMes(mes) << " " << anio << ": " << c
-                 << (c == 1 ? " fecha" : " fechas") << endl;
-            especiales++;
-        }
-        mes++;
-        if (mes > 12) {
-            mes = 1;
-            anio++;
-        }
-    }
-    liberarHash(claves, fechasPorMes);
-    if (especiales == 0) cout << "   (ninguno: todos los meses tienen una fecha)" << endl;
-    if (ultima > fin)
-        cout << "Nota: la ultima fecha real (" << ultima << ") cae despues de la fecha final porque se corrio hacia adelante." << endl;
 }

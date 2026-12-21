@@ -2,7 +2,7 @@
 //  Hash.h
 //  QUE ES: FUNCIONES de busqueda por HASH (no es una clase).
 //  Los datos siguen guardados en las listas; cuando se necesita buscar algo
-//  por su clave (ej. una cedula) se arma una tabla hash desde la lista, se
+//  por su clave (ej. un codigo) se arma una tabla hash desde la lista, se
 //  busca y se libera.
 //
 //  COMO FUNCIONA:
@@ -14,11 +14,13 @@
 //   4) La tabla se crea con 2n+1 casillas, asi nunca pasa de la mitad llena.
 //
 //  DONDE SE USA:
-//   - cedula            -> docente     (buscar docentes)
-//   - "bloque|AULA"     -> cedula      (saber si un aula esta ocupada)
-//   - "cedula|fecha|bl" -> asistencia  (evitar asistencias repetidas)
+//   - codigo            -> profesor    (buscar profesores)
+//   - NRC               -> movimiento  (NRC ya ocupado por otro profesor)
+//   - "profesor|dias|franja" -> movimiento  (el profesor ya tiene esa franja)
+//   - "asignatura|franja" -> cuantos NRCs tiene la materia en esa franja
+//   - "prof|fecha|nrc"  -> asistencia  (evitar asistencias repetidas)
 //   - fecha             -> feriado extra
-//   - contar asistencias por docente y fechas por mes
+//   - contar asistencias por profesor
 // ============================================================================
 #ifndef ALGORITMOS_HASH_H
 #define ALGORITMOS_HASH_H
@@ -76,24 +78,6 @@ V* buscarHash(string* claves, V* valores, int tam, const string& clave) {
         pos = (pos + 1) % tam;
     }
     return nullptr;
-}
-
-// Muestra en que casilla quedo cada clave (y en cual debia ir si hubo colision)
-inline void mostrarHash(string* claves, int tam) {
-    int datos = 0, colisiones = 0;
-    for (int i = 0; i < tam; i++) {
-        if (*(claves + i) == "") continue;
-        datos++;
-        int ideal = funcionHash(*(claves + i), tam);
-        cout << "   [" << i << "] " << *(claves + i);
-        if (ideal != i) {
-            cout << "  (colision: le tocaba la casilla " << ideal << ")";
-            colisiones++;
-        }
-        cout << endl;
-    }
-    if (datos == 0) cout << "   (vacia)" << endl;
-    cout << "   Casillas: " << tam << " | datos: " << datos << " | colisiones: " << colisiones << endl;
 }
 
 #endif

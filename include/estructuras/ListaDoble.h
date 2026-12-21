@@ -1,8 +1,8 @@
 // ============================================================================
 //  ListaDoble.h
 //  QUE ES: una lista doblemente enlazada GENERICA (plantilla / template).
-//  Sirve para guardar cualquier tipo de dato: ListaDoble<Docente>,
-//  ListaDoble<Asistencia>, etc.
+//  Sirve para guardar cualquier tipo de dato: ListaDoble<Profesor>,
+//  ListaDoble<Nrc>, ListaDoble<Movimiento>, etc.
 //
 //  Cada nodo conoce al nodo siguiente y al anterior, por eso la lista se
 //  puede recorrer de inicio a fin y de fin a inicio.
@@ -36,15 +36,15 @@ private:
     // Cuenta los nodos de forma RECURSIVA: 1 + lo que queda desde el siguiente
     int contarDesde(Nodo* n) const {
         if (n == nullptr) return 0;            // caso base: fin de la lista
-        return 1 + contarDesde(n->siguiente);  // caso recursivo
+        return 1 + contarDesde((*n).siguiente);  // caso recursivo
     }
 
     // Quita un nodo de la lista uniendo a sus vecinos, y lo libera
     void desenlazar(Nodo* n) {
-        if (n->anterior != nullptr) n->anterior->siguiente = n->siguiente;
-        else primero = n->siguiente;
-        if (n->siguiente != nullptr) n->siguiente->anterior = n->anterior;
-        else ultimo = n->anterior;
+        if ((*n).anterior != nullptr) (*(*n).anterior).siguiente = (*n).siguiente;
+        else primero = (*n).siguiente;
+        if ((*n).siguiente != nullptr) (*(*n).siguiente).anterior = (*n).anterior;
+        else ultimo = (*n).anterior;
         delete n;
         cantidad--;
     }
@@ -69,19 +69,19 @@ public:
         if (primero == nullptr) {
             primero = ultimo = nuevo;
         } else {
-            ultimo->siguiente = nuevo;
-            nuevo->anterior = ultimo;
+            (*ultimo).siguiente = nuevo;
+            (*nuevo).anterior = ultimo;
             ultimo = nuevo;
         }
         cantidad++;
-        return &nuevo->dato;
+        return &(*nuevo).dato;
     }
 
     // Busqueda SECUENCIAL: revisa nodo por nodo hasta que "cumple" sea true.
     template <typename Condicion>
     T* buscar(Condicion cumple) const {
-        for (Nodo* n = primero; n != nullptr; n = n->siguiente)
-            if (cumple(n->dato)) return &n->dato;
+        for (Nodo* n = primero; n != nullptr; n = (*n).siguiente)
+            if (cumple((*n).dato)) return &(*n).dato;
         return nullptr;
     }
 
@@ -91,8 +91,8 @@ public:
         int borrados = 0;
         Nodo* n = primero;
         while (n != nullptr) {
-            Nodo* sig = n->siguiente;   // se guarda antes de borrar
-            if (cumple(n->dato)) {
+            Nodo* sig = (*n).siguiente;   // se guarda antes de borrar
+            if (cumple((*n).dato)) {
                 desenlazar(n);
                 borrados++;
             }
@@ -104,19 +104,19 @@ public:
     // Recorre de inicio a fin y aplica "accion" a cada dato
     template <typename Accion>
     void recorrerAdelante(Accion accion) const {
-        for (Nodo* n = primero; n != nullptr; n = n->siguiente) accion(n->dato);
+        for (Nodo* n = primero; n != nullptr; n = (*n).siguiente) accion((*n).dato);
     }
 
     // Recorre de fin a inicio (gracias al puntero "anterior")
     template <typename Accion>
     void recorrerAtras(Accion accion) const {
-        for (Nodo* n = ultimo; n != nullptr; n = n->anterior) accion(n->dato);
+        for (Nodo* n = ultimo; n != nullptr; n = (*n).anterior) accion((*n).dato);
     }
 
     // Libera todos los nodos
     void vaciar() {
         while (primero != nullptr) {
-            Nodo* sig = primero->siguiente;
+            Nodo* sig = (*primero).siguiente;
             delete primero;
             primero = sig;
         }

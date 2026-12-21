@@ -1,7 +1,7 @@
 // ============================================================================
 //  main.cpp
 //  Punto de inicio del programa: crea el menu principal y lo arranca.
-//  Proyecto: Control de Asistencia Docente - Estructura de Datos (ESPE)
+//  Proyecto: Asignacion de NRCs a docentes - Estructura de Datos (ESPE)
 // ============================================================================
 #include "interfaz/MenuPrincipal.h"
 

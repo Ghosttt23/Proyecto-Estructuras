@@ -55,7 +55,6 @@ public:
     bool esFinDeSemana() const;    // sabado o domingo
     string texto() const;          // "2026-12-14"
     string textoConDia() const;    // "lunes 2026-12-14"
-    Fecha sumarAnios(int n) const; // mismo dia n anios despues (29 feb -> 28 feb si no es bisiesto)
 
     // ---- Operadores sobrecargados ----
     Fecha& operator++();       // ++f  (pre-incremento: dia siguiente)

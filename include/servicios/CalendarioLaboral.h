@@ -4,7 +4,9 @@
 //  Un dia NO es laborable si es sabado, domingo o feriado nacional.
 //  Todos sus metodos son static (como Validador): CalendarioLaboral::esLaborable(f)
 //
-//  FERIADOS NACIONALES (fecha original):
+//  FERIADOS NACIONALES: sus nombres y fechas se leen de feriados.txt (no
+//  estan escritos en el codigo); aqui solo se programan las REGLAS de calculo.
+//  Con el archivo que trae el proyecto (fecha original):
 //   - 1 enero Anio Nuevo, Carnaval (lunes y martes), Viernes Santo y
 //     25 diciembre Navidad: NO se trasladan.
 //   - 1 mayo, 24 mayo, 10 agosto, 9 octubre, 2 y 3 noviembre: se trasladan
@@ -26,21 +28,20 @@
 #define SERVICIOS_CALENDARIO_LABORAL_H
 
 #include "modelo/Feriado.h"
-#include "modelo/FechaGenerada.h"
+#include "modelo/ReglaFeriado.h"
 #include "estructuras/ListaDoble.h"
 
 class CalendarioLaboral {
 private:
     static ListaDoble<Feriado> feriadosExtra;   // los leidos de feriados_extra.txt
+    static ListaDoble<ReglaFeriado> reglas;     // feriados nacionales leidos de feriados.txt
 
     static string buscarFeriadoExtra(const Fecha& f);   // con hash: nombre o "" si no es extra
 
     static Fecha trasladar(Fecha original);   // aplica la regla de traslado de 2016
 
 public:
-    static const int FERIADOS_NACIONALES = 11;   // feriados que se calculan cada anio
-    static const int MAX_DIAS_RANGO = 366;       // maximo de dias al listar un rango
-    static const int MAX_ANIOS_DIA_FIJO = 10;    // maximo de anios al generar fechas de un dia fijo
+    static const int MAX_DIAS_RANGO = 366;       // hasta cuantos dias adelante se busca el proximo feriado
 
     // ---- Calculo de los feriados ----
     static Fecha domingoDePascua(int anio);
@@ -56,13 +57,10 @@ public:
     static Fecha siguienteLaborable(const Fecha& f);   // el primer laborable DESPUES de f
     static string motivoNoLaborable(const Fecha& f);   // "Sabado", "feriado: Navidad" o "" si es laborable
 
-    // ---- Fechas de un dia fijo del mes ----
-    // El dia fijo es el dia de "inicio" (ej. 30). Cada mes hasta "fin" se toma ese dia;
-    // si no es laborable se corre HACIA ADELANTE al siguiente laborable, y si el mes
-    // no tiene ese dia (30 de febrero) pasa al dia 1 del mes siguiente (y de ahi al
-    // siguiente laborable). Llena la lista (la vacia antes) y devuelve cuantas genero.
-    static int generarFechasDiaFijo(Fecha inicio, Fecha fin, ListaDoble<FechaGenerada>& lista);
-
+    // ---- Feriados nacionales (archivo feriados.txt) ----
+    // Devuelve false si el archivo no existe. Las lineas invalidas se suman a "ignoradas".
+    static bool cargarFeriadosNacionales(string ruta, int& ignoradas);
+    static int totalFeriadosNacionales();
     // ---- Feriados extra (archivo feriados_extra.txt) ----
     // Devuelve false si el archivo no existe. Las lineas invalidas, repetidas o que
     // ya son feriado nacional se ignoran y se suman a "ignoradas".
@@ -73,8 +71,6 @@ public:
 
     // ---- Reportes en pantalla ----
     static void mostrarFeriadosDelAnio(int anio);
-    static void mostrarDiasLaborables(Fecha inicio, Fecha fin);   // fin no anterior a inicio
-    static void mostrarFechasDiaFijo(Fecha inicio, Fecha fin);    // tabla + resumen de meses con 0 o 2 fechas
 };
 
 #endif

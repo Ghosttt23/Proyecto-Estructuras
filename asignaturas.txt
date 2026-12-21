@@ -1,0 +1,6 @@
+01;Liderazgo;34450;MJ
+02;Cultura Ambiental;34475;MJ
+03;Metodos Numericos;36039;MJ
+04;Estadistica;36142;LMV
+05;Modelos Disc para Ing SO;36857;LMV
+06;Estructura de Datos;36865;LMV

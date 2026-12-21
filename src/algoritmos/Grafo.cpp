@@ -1,7 +1,7 @@
 // ============================================================================
 //  Grafo.cpp
 //  Implementacion de las funciones del grafo del campus: matriz de
-//  adyacencia, algoritmo de Dijkstra y reconstruccion de la ruta con una pila.
+//  adyacencia y algoritmo de Dijkstra.
 // ============================================================================
 #include "algoritmos/Grafo.h"
 #include "servicios/Validador.h"
@@ -24,37 +24,6 @@ bool estanConectados(const ListaDoble<Camino>& caminos, string a, string b) {
 string primerLugar(const ListaDoble<string>& lugares) {
     string* primero = lugares.buscar([](const string&) { return true; });
     return primero == nullptr ? "" : *primero;
-}
-
-// Mapa de ejemplo: entrada, servicios, bloques A, B, C y laboratorios
-void cargarMapaPorDefecto(ListaDoble<string>& lugares, ListaDoble<Camino>& caminos) {
-    lugares.vaciar();
-    caminos.vaciar();
-    lugares.insertarFinal("ENTRADA"); lugares.insertarFinal("BIBLIOTECA"); lugares.insertarFinal("CAFETERIA");
-    lugares.insertarFinal("A-101");   lugares.insertarFinal("A-102");      lugares.insertarFinal("A-201");
-    lugares.insertarFinal("A-204");   lugares.insertarFinal("B-101");      lugares.insertarFinal("B-102");
-    lugares.insertarFinal("B-201");   lugares.insertarFinal("C-301");      lugares.insertarFinal("C-302");
-    lugares.insertarFinal("LAB1");    lugares.insertarFinal("LAB2");       lugares.insertarFinal("LAB3");
-
-    caminos.insertarFinal(Camino("ENTRADA", "BIBLIOTECA", 80));
-    caminos.insertarFinal(Camino("ENTRADA", "CAFETERIA", 120));
-    caminos.insertarFinal(Camino("ENTRADA", "A-101", 60));
-    caminos.insertarFinal(Camino("A-101", "A-102", 15));
-    caminos.insertarFinal(Camino("A-101", "A-201", 25));
-    caminos.insertarFinal(Camino("A-201", "A-204", 20));
-    caminos.insertarFinal(Camino("A-102", "B-101", 90));
-    caminos.insertarFinal(Camino("A-204", "B-201", 85));
-    caminos.insertarFinal(Camino("BIBLIOTECA", "B-101", 50));
-    caminos.insertarFinal(Camino("BIBLIOTECA", "LAB1", 110));
-    caminos.insertarFinal(Camino("B-101", "B-102", 15));
-    caminos.insertarFinal(Camino("B-101", "B-201", 25));
-    caminos.insertarFinal(Camino("B-201", "C-301", 70));
-    caminos.insertarFinal(Camino("CAFETERIA", "C-301", 60));
-    caminos.insertarFinal(Camino("CAFETERIA", "LAB1", 40));
-    caminos.insertarFinal(Camino("C-301", "C-302", 15));
-    caminos.insertarFinal(Camino("LAB1", "LAB2", 20));
-    caminos.insertarFinal(Camino("LAB2", "LAB3", 20));
-    caminos.insertarFinal(Camino("LAB3", "C-302", 45));
 }
 
 // ---------------------------- Matriz ----------------------------
@@ -132,36 +101,6 @@ void dijkstra(int** matriz, int n, int origen, int* distancia, int* previo) {
         }
     }
     delete[] visitado;
-}
-
-// Se camina hacia atras con previo[] desde el destino y se apila cada lugar;
-// al desapilar sale en orden: origen ... destino
-int rutaMasCorta(const ListaDoble<string>& lugares, const ListaDoble<Camino>& caminos,
-                 string origen, string destino, Pila<string>& camino) {
-    camino.vaciar();
-    int n = lugares.getCantidad();
-    string* nombres = lugaresEnArreglo(lugares);
-    int po = posicionLugar(nombres, n, origen), pd = posicionLugar(nombres, n, destino);
-    if (po < 0 || pd < 0) {
-        delete[] nombres;
-        return -1;
-    }
-    int** matriz = armarMatriz(nombres, n, caminos);
-    int* distancia = new int[n];
-    int* previo = new int[n];
-    dijkstra(matriz, n, po, distancia, previo);
-
-    int metros = *(distancia + pd);
-    if (metros != INFINITO) {
-        for (int v = pd; v != -1; v = *(previo + v)) camino.apilar(*(nombres + v));
-    } else {
-        metros = -1;
-    }
-    delete[] distancia;
-    delete[] previo;
-    liberarMatriz(matriz, n);
-    delete[] nombres;
-    return metros;
 }
 
 string padreEnArbolDeRutas(const ListaDoble<string>& lugares, const ListaDoble<Camino>& caminos,

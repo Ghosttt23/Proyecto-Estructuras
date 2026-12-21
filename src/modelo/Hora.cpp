@@ -50,7 +50,7 @@ bool Hora::esValida(string texto) {
 Hora Hora::horaActual() {
     time_t ahora = time(nullptr);
     tm* t = localtime(&ahora);
-    return Hora(t->tm_hour, t->tm_min);
+    return Hora((*t).tm_hour, (*t).tm_min);
 }
 
 // Convierte minutos totales a hora; se ajusta al rango de un dia (0 a 1439)

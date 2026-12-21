@@ -73,7 +73,7 @@ bool Fecha::esValida(string texto) {
 Fecha Fecha::hoy() {
     time_t ahora = time(nullptr);
     tm* t = localtime(&ahora);
-    return Fecha(t->tm_mday, t->tm_mon + 1, t->tm_year + 1900);
+    return Fecha((*t).tm_mday, (*t).tm_mon + 1, (*t).tm_year + 1900);
 }
 
 string Fecha::nombreMes(int m) {
@@ -148,14 +148,6 @@ string Fecha::textoConDia() const {
     string nombre = nombreDia();
     nombre.at(0) = nombre.at(0) - 'A' + 'a';
     return nombre + " " + texto();
-}
-
-// Si la fecha es 29 de febrero y el anio nuevo no es bisiesto, queda en 28 de febrero
-Fecha Fecha::sumarAnios(int n) const {
-    int a = anio + n;
-    int d = dia;
-    if (d > diasDelMes(mes, a)) d = diasDelMes(mes, a);
-    return Fecha(d, mes, a);
 }
 
 int Fecha::enNumero() const { return anio * 10000 + mes * 100 + dia; }

@@ -1,11 +1,10 @@
 // ============================================================================
 //  pruebaCalendario.cpp
 //  Prueba la clase Fecha (operadores), el Domingo de Pascua, los feriados
-//  de Ecuador con sus traslados, el calculo del siguiente dia laborable y
-//  la generacion de fechas de un dia fijo del mes.
+//  de Ecuador con sus traslados y el calculo del siguiente dia laborable.
 //  Compilar: g++ -Iinclude pruebas/pruebaCalendario.cpp src/servicios/CalendarioLaboral.cpp
 //            src/servicios/Validador.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp
-//            src/modelo/FechaGenerada.cpp src/modelo/Hora.cpp -o pruebaCalendario
+//            src/modelo/Hora.cpp -o pruebaCalendario
 // ============================================================================
 #include "servicios/CalendarioLaboral.h"
 #include "servicios/Validador.h"
@@ -16,21 +15,11 @@ static bool esFeriadoLlamado(string texto, string nombre) {
     return CalendarioLaboral::nombreFeriado(Fecha(texto)) == nombre;
 }
 
-// Cuantas fechas reales de la lista caen en ese mes y anio
-static int fechasEnMes(const ListaDoble<FechaGenerada>& lista, int mes, int anio) {
-    int total = 0;
-    lista.recorrerAdelante([&](const FechaGenerada& g) {
-        if (g.getFechaReal().getMes() == mes && g.getFechaReal().getAnio() == anio) total++;
-    });
-    return total;
-}
-
-// Devuelve un puntero a la fecha generada numero n (busqueda secuencial en la lista)
-static FechaGenerada* generadaNumero(ListaDoble<FechaGenerada>& lista, int n) {
-    return lista.buscar([&](const FechaGenerada& g) { return g.getNumero() == n; });
-}
-
 int main() {
+    int ignoradas = 0;   // los feriados nacionales se leen del archivo (se corre desde la carpeta del proyecto)
+    comprobar(CalendarioLaboral::cargarFeriadosNacionales("feriados.txt", ignoradas) && ignoradas == 0, "feriados.txt se lee sin errores");
+    comprobar(CalendarioLaboral::totalFeriadosNacionales() == 11, "11 feriados nacionales en el archivo");
+
     cout << "--- Fecha: constructores y validacion ---" << endl;
     comprobar(Fecha(14, 12, 2026).texto() == "2026-12-14", "Fecha(14,12,2026) -> 2026-12-14");
     comprobar(Fecha("2026-12-14") == Fecha(14, 12, 2026), "constructor con texto igual al de enteros");
@@ -106,34 +95,6 @@ int main() {
     comprobar(CalendarioLaboral::siguienteLaborable(Fecha(23, 5, 2026)) == Fecha(26, 5, 2026), "sabado 23 may 2026 -> martes 26 (salta Pichincha)");
     comprobar(CalendarioLaboral::siguienteLaborable(Fecha(31, 12, 2026)) == Fecha(4, 1, 2027), "31 dic 2026 -> lunes 4 ene 2027 (salta Anio Nuevo)");
     comprobar(!Validador::esDiaLaborable("2026-05-25") && Validador::esDiaLaborable("2026-12-14"), "Validador::esDiaLaborable usa el calendario");
-
-    cout << "--- Fechas de un dia fijo del mes ---" << endl;
-    ListaDoble<FechaGenerada> generadas;
-    // Dia 30, del 2027-01-30 al 2027-04-30:
-    //   ene 30 sabado -> lun 1 feb | feb 30 no existe -> lun 1 mar | mar 30 martes -> igual
-    //   abr 30 viernes ES FERIADO: Dia del Trabajo (sabado 1 de mayo trasladado al viernes
-    //   anterior), por eso se corre al lunes 2027-05-03 y no queda en 2027-04-30.
-    int cuantas = CalendarioLaboral::generarFechasDiaFijo(Fecha(30, 1, 2027), Fecha(30, 4, 2027), generadas);
-    comprobar(cuantas == 4 && generadas.getCantidad() == 4, "dia 30 de enero a abril 2027: 4 fechas");
-    comprobar(generadaNumero(generadas, 1)->getFechaReal() == Fecha(1, 2, 2027), "1) sab 2027-01-30 -> lun 2027-02-01");
-    comprobar(generadaNumero(generadas, 1)->getDiasCorridos() == 2 && generadaNumero(generadas, 1)->getMotivo() == "Sabado, Domingo",
-              "   se corrio 2 dias: Sabado, Domingo");
-    comprobar(generadaNumero(generadas, 2)->getFechaReal() == Fecha(1, 3, 2027) && !generadaNumero(generadas, 2)->existeDiaProgramado(),
-              "2) 2027-02-30 no existe -> 2027-03-01");
-    comprobar(generadaNumero(generadas, 2)->getMotivo() == "el mes no tiene dia 30" && generadaNumero(generadas, 2)->textoProgramado() == "2027-02-30",
-              "   motivo: el mes no tiene dia 30");
-    comprobar(generadaNumero(generadas, 3)->getFechaReal() == Fecha(30, 3, 2027) && !generadaNumero(generadas, 3)->fueCorrida(),
-              "3) 2027-03-30 sin cambio (vuelve al dia fijo, no al dia corrido)");
-    comprobar(generadaNumero(generadas, 4)->getFechaReal() == Fecha(3, 5, 2027) &&
-              generadaNumero(generadas, 4)->getMotivo() == "feriado: Dia del Trabajo, Sabado, Domingo",
-              "4) 2027-04-30 feriado (Dia del Trabajo) -> lun 2027-05-03");
-    comprobar(fechasEnMes(generadas, 1, 2027) == 0 && fechasEnMes(generadas, 3, 2027) == 2, "enero queda con 0 fechas y marzo con 2");
-    CalendarioLaboral::generarFechasDiaFijo(Fecha(15, 1, 2026), Fecha(14, 3, 2026), generadas);
-    comprobar(generadas.getCantidad() == 2, "dia 15 hasta el 14 de marzo: solo enero y febrero");
-    comprobar(generadaNumero(generadas, 2)->getFechaReal() == Fecha(18, 2, 2026) &&
-              generadaNumero(generadas, 2)->getMotivo() == "Domingo, feriado: Carnaval (lunes), feriado: Carnaval (martes)",
-              "dom 15 feb 2026 -> mie 18 feb (salta Carnaval)");
-    comprobar(Fecha(29, 2, 2028).sumarAnios(10) == Fecha(28, 2, 2038), "29 feb 2028 + 10 anios = 28 feb 2038");
 
     cout << "--- Feriados extra ---" << endl;
     comprobar(CalendarioLaboral::agregarFeriadoExtra(Fecha(6, 12, 2027), "Fundacion de Quito"), "se agrega un feriado extra");

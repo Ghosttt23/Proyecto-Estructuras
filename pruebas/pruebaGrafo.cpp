@@ -1,24 +1,16 @@
 // ============================================================================
 //  pruebaGrafo.cpp
-//  Prueba las funciones del grafo del campus y el algoritmo de Dijkstra.
+//  Prueba las funciones del grafo (campus y NRCs) y el algoritmo de Dijkstra.
 //  Compilar: g++ -Iinclude pruebas/pruebaGrafo.cpp src/algoritmos/Grafo.cpp src/modelo/Camino.cpp
 //            src/servicios/Validador.cpp src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp
-//            src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp -o pruebaGrafo
+//            src/modelo/Fecha.cpp src/modelo/Feriado.cpp -o pruebaGrafo
 // ============================================================================
 #include "algoritmos/Grafo.h"
 #include "Comprobar.h"
 
-// Saca la ruta de la pila y la une en un texto "A>B>C"
-static string rutaTexto(Pila<string>& camino) {
-    string texto = "", lugar;
-    while (camino.desapilar(lugar)) texto += (texto == "" ? "" : ">") + lugar;
-    return texto;
-}
-
 int main() {
     ListaDoble<string> lugares;
     ListaDoble<Camino> caminos;
-    Pila<string> camino;
 
     cout << "--- Listas del mapa ---" << endl;
     lugares.insertarFinal("ENTRADA"); lugares.insertarFinal("P1"); lugares.insertarFinal("P2");
@@ -48,11 +40,19 @@ int main() {
     delete[] nombres;
 
     cout << "--- Dijkstra ---" << endl;
-    comprobar(rutaMasCorta(lugares, caminos, "ENTRADA", "P4", camino) == 30, "ENTRADA -> P4 = 30 m");
-    comprobar(rutaTexto(camino) == "ENTRADA>P1>P2>P4", "ruta ENTRADA>P1>P2>P4");
-    comprobar(rutaMasCorta(lugares, caminos, "ENTRADA", "P3", camino) == 35, "ENTRADA -> P3 = 35 m (por P4, no los 50 directos)");
-    comprobar(rutaTexto(camino) == "ENTRADA>P1>P2>P4>P3", "ruta ENTRADA>P1>P2>P4>P3");
-    comprobar(rutaMasCorta(lugares, caminos, "ENTRADA", "AISLADO", camino) == -1, "lugar sin conexion -> -1");
+    n = lugares.getCantidad();
+    nombres = lugaresEnArreglo(lugares);
+    matriz = armarMatriz(nombres, n, caminos);
+    int* distancia = new int[n];
+    int* previo = new int[n];
+    dijkstra(matriz, n, 0, distancia, previo);
+    comprobar(*(distancia + 4) == 30, "ENTRADA -> P4 = 30 m");
+    comprobar(*(distancia + 3) == 35, "ENTRADA -> P3 = 35 m (por P4, no los 50 directos)");
+    comprobar(*(distancia + 5) == INFINITO, "lugar sin conexion -> INFINITO");
+    delete[] distancia;
+    delete[] previo;
+    liberarMatriz(matriz, n);
+    delete[] nombres;
 
     cout << "--- Arbol de rutas mas cortas ---" << endl;
     comprobar(padreEnArbolDeRutas(lugares, caminos, "ENTRADA", "P3") == "P4", "en el arbol, el padre de P3 es P4 (no ENTRADA)");
@@ -61,13 +61,19 @@ int main() {
               padreEnArbolDeRutas(lugares, caminos, "ENTRADA", "AISLADO") == "",
               "la raiz y los lugares sin camino no tienen padre");
 
-    cout << "--- Mapa por defecto ---" << endl;
-    cargarMapaPorDefecto(lugares, caminos);
-    comprobar(lugares.getCantidad() == 15 && caminos.getCantidad() == 19 && !existeLugar(lugares, "AISLADO"),
-              "15 lugares, 19 pasillos y se borro el mapa anterior");
-    int m = rutaMasCorta(lugares, caminos, "ENTRADA", "C-302", camino);
-    cout << "     ENTRADA -> C-302: " << m << " m, " << rutaTexto(camino) << endl;
-    comprobar(m == 195, "ENTRADA -> C-302 = 195 m");
+    cout << "--- Grafo de NRCs (asignatura - NRC - profesor) ---" << endl;
+    ListaDoble<string> vertices;
+    ListaDoble<Camino> aristas;
+    vertices.insertarFinal("ESTADISTICA"); vertices.insertarFinal("NRC 0004"); vertices.insertarFinal("PROF 0002");
+    aristas.insertarFinal(Camino("ESTADISTICA", "NRC 0004", 1));
+    aristas.insertarFinal(Camino("NRC 0004", "PROF 0002", 1));
+    n = vertices.getCantidad();
+    nombres = lugaresEnArreglo(vertices);
+    matriz = armarMatriz(nombres, n, aristas);
+    comprobar(*(*(matriz + 0) + 1) == 1 && *(*(matriz + 1) + 2) == 1, "materia-NRC y NRC-profesor relacionados (1)");
+    comprobar(*(*(matriz + 0) + 2) == 0, "la materia no se une directo al profesor (0)");
+    liberarMatriz(matriz, n);
+    delete[] nombres;
 
     return resumen();
 }

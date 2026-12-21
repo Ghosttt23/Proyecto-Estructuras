@@ -84,22 +84,30 @@ bool Validador::esMateria(string mat) {
     return tieneLetra;
 }
 
-// Codigo de aula: letras, numeros y guiones (sin guion al inicio/fin ni "--"),
-// con al menos un numero. "A-204", "LAB3" si; "AULA", "A 204", "-A1" no.
-bool Validador::esAula(string aula) {
-    if (aula.length() < 2 || aula.length() > 10) return false;
-    if (aula.front() == '-' || aula.back() == '-') return false;
-    bool tieneNumero = false;
-    for (size_t i = 0; i < aula.length(); i++) {
-        char c = aula.at(i);
-        if (esDigito(c)) tieneNumero = true;
-        else if (c == '-') { if (aula.at(i - 1) == '-') return false; }
-        else if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) return false;
-    }
-    return tieneNumero;
+// Codigo de exactamente "digitos" numeros, distinto de cero: esCodigo("0001", 4) si;
+// "1", "0000", "00a1" no
+bool Validador::esCodigo(string codigo, int digitos) {
+    if ((int)codigo.length() != digitos) return false;
+    for (char c : codigo)
+        if (!esDigito(c)) return false;
+    return stoi(codigo) > 0;
 }
 
-// Lugar del campus: como un aula, pero no necesita numero (ENTRADA, BIBLIOTECA)
+// 3, 4 -> "0003" (rellena con ceros a la izquierda)
+string Validador::conCeros(int numero, int digitos) {
+    string texto = to_string(numero);
+    while ((int)texto.length() < digitos) texto = "0" + texto;
+    return texto;
+}
+
+// Descripcion de un NRC: 2 a 60 caracteres sin ';' (el separador de los archivos)
+bool Validador::esDescripcion(string desc) {
+    if (desc.length() < 2 || desc.length() > 60) return false;
+    if (desc.front() == ' ' || desc.back() == ' ') return false;
+    return desc.find(';') == string::npos;
+}
+
+// Lugar del campus: letras, numeros y guion, 2 a 15 caracteres (ENTRADA, BLOQUE-A)
 bool Validador::esLugar(string lugar) {
     if (lugar.length() < 2 || lugar.length() > 15) return false;
     if (lugar.front() == '-' || lugar.back() == '-') return false;
@@ -112,7 +120,13 @@ bool Validador::esLugar(string lugar) {
 }
 
 // Nombre de un feriado extra ("Fundacion de Quito"): mismas reglas que una materia
-bool Validador::esNombreFeriado(string nom) { return esMateria(nom); }
+// (tambien acepta parentesis: "Carnaval (lunes)")
+bool Validador::esNombreFeriado(string nom) {
+    string sinParentesis = "";
+    for (char c : nom)
+        if (c != '(' && c != ')') sinParentesis += c;
+    return esMateria(sinParentesis);
+}
 
 // AAAA-MM-DD real (la clase Fecha revisa meses y bisiestos) con anio 2000-2100.
 // "2026-02-30" no es valida.
@@ -194,42 +208,15 @@ string Validador::leerNombre(string mensaje) {
     return nom;
 }
 
-string Validador::leerMateria(string mensaje) {
-    string mat = leerTexto(mensaje);
-    while (!esMateria(mat)) {
-        cout << "   [!] Materia invalida: letras, numeros y espacios (2 a 40 caracteres)." << endl;
-        mat = leerTexto(mensaje);
+// Acepta "1" o "0001" y lo devuelve con ceros: leerCodigo("Codigo: ", 4) -> "0001"
+string Validador::leerCodigo(string mensaje, int digitos) {
+    string texto = leerTexto(mensaje);
+    while (!(esEntero(texto) && (int)texto.length() <= digitos && stoi(texto) > 0)) {
+        cout << "   [!] Codigo invalido: hasta " << digitos << " digitos (ej. "
+             << conCeros(1, digitos) << " o 1)." << endl;
+        texto = leerTexto(mensaje);
     }
-    return mat;
-}
-
-string Validador::leerAula(string mensaje) {
-    string aula = leerTexto(mensaje);
-    while (!esAula(aula)) {
-        cout << "   [!] Aula invalida: letras, numeros y guion, con al menos un numero (ej. A-204)." << endl;
-        aula = leerTexto(mensaje);
-    }
-    return aMayusculas(aula);
-}
-
-string Validador::leerLugar(string mensaje) {
-    string lugar = leerTexto(mensaje);
-    while (!esLugar(lugar)) {
-        cout << "   [!] Lugar invalido: letras, numeros y guion, 2 a 15 caracteres (ej. ENTRADA, A-204)." << endl;
-        lugar = leerTexto(mensaje);
-    }
-    return aMayusculas(lugar);
-}
-
-// Enter vacio = todas las fechas. Si escribe una, debe ser valida y no futura.
-string Validador::leerFechaOpcional(string mensaje) {
-    string fecha = leerTexto(mensaje);
-    while (fecha != "" && !esFechaNoFutura(fecha)) {
-        if (!esFecha(fecha)) cout << "   [!] Use el formato AAAA-MM-DD (ej. 2026-12-07)." << endl;
-        else cout << "   [!] La fecha no puede ser posterior a hoy (" << fechaHoy() << ")." << endl;
-        fecha = leerTexto(mensaje);
-    }
-    return fecha;
+    return conCeros(stoi(texto), digitos);
 }
 
 Fecha Validador::leerFecha(string mensaje) {
@@ -241,29 +228,8 @@ Fecha Validador::leerFecha(string mensaje) {
     return Fecha(texto);
 }
 
-// La fecha final no puede ser anterior a la inicial ni posterior al limite
-// (el limite evita rangos demasiado largos)
-Fecha Validador::leerFechaFinal(string mensaje, Fecha inicial, Fecha limite) {
-    Fecha fin = leerFecha(mensaje);
-    while (fin < inicial || fin > limite) {
-        if (fin < inicial)
-            cout << "   [!] La fecha final no puede ser anterior a la inicial (" << inicial << ")." << endl;
-        else
-            cout << "   [!] El rango es muy largo: la fecha final puede ser como maximo el " << limite << "." << endl;
-        fin = leerFecha(mensaje);
-    }
-    return fin;
-}
-
-Hora Validador::leerHora(string mensaje) {
-    string texto = leerTexto(mensaje);
-    while (!esHora(texto)) {
-        cout << "   [!] Hora invalida: formato HH:MM de 24 horas (ej. 07:05)." << endl;
-        texto = leerTexto(mensaje);
-    }
-    return Hora(texto);
-}
-
+// Las horas de CLASE nunca se escriben: salen de la franja. Esta solo se usa para
+// la hora de un registro (asignacion o asistencia), para poder simular otra hora.
 Hora Validador::leerHoraOActual(string mensaje) {
     string texto = leerTexto(mensaje);
     while (texto != "" && !esHora(texto)) {

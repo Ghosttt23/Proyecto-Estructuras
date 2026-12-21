@@ -7,7 +7,7 @@
 //     Se usa antes de la busqueda binaria: la binaria SOLO funciona
 //     si el arreglo esta ordenado.
 //   - shellSort  (insercion con saltos que se van achicando). Se usa para
-//     listar a los docentes por apellido y para armar el arbol.
+//     listar profesores por apellido, NRCs por asignatura y para armar el arbol.
 // ============================================================================
 #ifndef ALGORITMOS_ORDENAMIENTO_H
 #define ALGORITMOS_ORDENAMIENTO_H

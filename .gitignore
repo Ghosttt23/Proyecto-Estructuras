@@ -68,12 +68,15 @@ Testing/
 .cache/
 
 # Datos que genera el programa al ejecutarse
-docentes.txt
-asistencias.txt
-campus.txt
+# (asignaturas.txt, feriados.txt y campus.txt SI se suben: el programa solo los lee)
+nrcs.txt
 profesores.txt
-registros.txt
+movimientos.txt
+asistencias.txt
 feriados_extra.txt
+
+# Configuracion local de VS Code
+.vscode/
 
 # Ejecutables de las pruebas
 pruebas/bin/

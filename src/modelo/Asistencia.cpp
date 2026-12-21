@@ -5,28 +5,31 @@
 #include "modelo/Asistencia.h"
 
 Asistencia::Asistencia() {
-    cedula = "";
+    codigoProfesor = "";
+    codigoNrc = "";
     fecha = "";
-    bloque = 0;
+    franja = SIN_FRANJA;
     conEntrada = false;
     conSalida = false;
 }
 
-Asistencia::Asistencia(string ced, string fec, int bl) {
-    cedula = ced;
+Asistencia::Asistencia(string codProf, string codNrc, string fec, Franja f) {
+    codigoProfesor = codProf;
+    codigoNrc = codNrc;
     fecha = fec;
-    bloque = bl;
+    franja = f;
     conEntrada = false;
     conSalida = false;
 }
 
-string Asistencia::getCedula() const { return cedula; }
-string Asistencia::getFecha() const  { return fecha; }
-int Asistencia::getBloque() const    { return bloque; }
-Hora Asistencia::getEntrada() const  { return entrada; }
-Hora Asistencia::getSalida() const   { return salida; }
-bool Asistencia::tieneEntrada() const { return conEntrada; }
-bool Asistencia::tieneSalida() const  { return conSalida; }
+string Asistencia::getCodigoProfesor() const { return codigoProfesor; }
+string Asistencia::getCodigoNrc() const      { return codigoNrc; }
+string Asistencia::getFecha() const          { return fecha; }
+Franja Asistencia::getFranja() const         { return franja; }
+Hora Asistencia::getEntrada() const          { return entrada; }
+Hora Asistencia::getSalida() const           { return salida; }
+bool Asistencia::tieneEntrada() const        { return conEntrada; }
+bool Asistencia::tieneSalida() const         { return conSalida; }
 
 void Asistencia::marcarEntrada(Hora h) {
     entrada = h;
@@ -38,16 +41,16 @@ void Asistencia::marcarSalida(Hora h) {
     conSalida = true;
 }
 
-string Asistencia::generarClave(string ced, string fec, int bl) {
-    return ced + "|" + fec + "|" + to_string(bl);
+string Asistencia::generarClave(string codProf, string fec, string codNrc) {
+    return codProf + "|" + fec + "|" + codNrc;
 }
 
 string Asistencia::clave() const {
-    return generarClave(cedula, fecha, bloque);
+    return generarClave(codigoProfesor, fecha, codigoNrc);
 }
 
 ostream& operator<<(ostream& os, const Asistencia& a) {
-    os << a.fecha << " | Bloque " << a.bloque << " | Entrada ";
+    os << a.fecha << " | NRC " << a.codigoNrc << " | Franja " << (int)a.franja << " | Entrada ";
     if (a.conEntrada) os << a.entrada; else os << "--:--";
     os << " | Salida ";
     if (a.conSalida) os << a.salida; else os << "--:--";

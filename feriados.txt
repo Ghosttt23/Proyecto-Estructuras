@@ -1,0 +1,16 @@
+# Feriados nacionales de Ecuador (los lee CalendarioLaboral al iniciar).
+# F;dia;mes;nombre  -> fecha fija, no se traslada
+# T;dia;mes;nombre  -> se traslada con la ley de 2016
+# S;dia;mes;nombre  -> dia siguiente al descanso del feriado de la linea anterior
+# P;dias;nombre     -> dias desde el Domingo de Pascua (negativo = antes)
+F;1;1;Anio Nuevo
+P;-48;Carnaval (lunes)
+P;-47;Carnaval (martes)
+P;-2;Viernes Santo
+T;1;5;Dia del Trabajo
+T;24;5;Batalla de Pichincha
+T;10;8;Primer Grito de Independencia
+T;9;10;Independencia de Guayaquil
+T;2;11;Dia de los Difuntos
+S;3;11;Independencia de Cuenca
+F;25;12;Navidad

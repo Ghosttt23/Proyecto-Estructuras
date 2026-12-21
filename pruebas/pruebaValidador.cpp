@@ -2,12 +2,16 @@
 //  pruebaValidador.cpp
 //  Prueba las validaciones con datos correctos e incorrectos.
 //  Compilar: g++ -Iinclude pruebas/pruebaValidador.cpp src/servicios/Validador.cpp
-//            src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp src/modelo/FechaGenerada.cpp -o pruebaValidador
+//            src/servicios/CalendarioLaboral.cpp src/modelo/Hora.cpp src/modelo/Fecha.cpp src/modelo/Feriado.cpp -o pruebaValidador
 // ============================================================================
 #include "servicios/Validador.h"
+#include "servicios/CalendarioLaboral.h"
 #include "Comprobar.h"
 
 int main() {
+    int ignoradas = 0;
+    CalendarioLaboral::cargarFeriadosNacionales("feriados.txt", ignoradas);   // para saber que Navidad es feriado
+
     cout << "--- Cedula ---" << endl;
     comprobar(Validador::esCedula("1710034065"), "1710034065 es valida");
     comprobar(Validador::esCedula("0912345675"), "0912345675 es valida");
@@ -26,10 +30,10 @@ int main() {
     comprobar(Validador::esMateria("Calculo 2"), "Calculo 2 si");
     comprobar(!Validador::esMateria("123"), "materia sin letras no");
 
-    cout << "--- Aula y lugar ---" << endl;
-    comprobar(Validador::esAula("A-204") && Validador::esAula("lab3"), "A-204 y lab3 si");
-    comprobar(!Validador::esAula("AULA"), "AULA no (sin numero)");
-    comprobar(!Validador::esAula("A 204") && !Validador::esAula("A--2") && !Validador::esAula("-A2"), "espacio, '--' o guion al inicio no");
+    cout << "--- Codigos y lugar ---" << endl;
+    comprobar(Validador::esCodigo("0001", 4) && Validador::esCodigo("06", 2), "0001 y 06 son codigos validos");
+    comprobar(!Validador::esCodigo("1", 4) && !Validador::esCodigo("0000", 4), "1 (le faltan digitos) y 0000 no");
+    comprobar(!Validador::esCodigo("00a1", 4) && Validador::conCeros(3, 4) == "0003", "00a1 no; 3 -> 0003");
     comprobar(Validador::esLugar("ENTRADA"), "ENTRADA es un lugar valido");
     comprobar(!Validador::esLugar("X"), "lugar de 1 letra no");
     comprobar(Validador::aMayusculas("a-204") == "A-204", "aMayusculas");
